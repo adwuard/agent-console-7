@@ -23,6 +23,9 @@ bool ces_ui_is_online(void);
 
 bool ces_ui_is_pairing(void);
 
+/* True when agent navigation would not obscure a network setup screen. */
+bool ces_ui_can_navigate(void);
+
 /* Shows a short status line over the conversation; safe from the LVGL thread. */
 void ces_ui_toast(const char *text);
 

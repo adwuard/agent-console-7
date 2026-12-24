@@ -1,0 +1,16 @@
+cmake_minimum_required(VERSION 3.20)
+project(voice_meter_test C)
+
+set(LV "${SDK_ROOT}/src/third_party/liblvgl/v9/lvgl")
+if(NOT EXISTS "${LV}/lvgl.h")
+    message(FATAL_ERROR "Pass -DSDK_ROOT=/absolute/path/to/TuyaOpenSDK")
+endif()
+set(CES "${CMAKE_CURRENT_SOURCE_DIR}/../../source/embedded/src/ces_ui")
+file(GLOB_RECURSE LV_SOURCES ${LV}/src/*.c)
+add_executable(voice_meter meter.c ${LV_SOURCES})
+target_include_directories(voice_meter PRIVATE ${LV} ${LV}/.. ${CES})
+target_compile_definitions(voice_meter PRIVATE LV_CONF_SKIP=1 LV_INDEV_REFR_PERIOD=30
+    LV_USE_STDLIB_MALLOC=1 LV_COLOR_DEPTH=32 LV_LVGL_H_INCLUDE_SIMPLE=1)
+target_link_libraries(voice_meter PRIVATE m)
+enable_testing()
+add_test(NAME voice_meter COMMAND voice_meter)

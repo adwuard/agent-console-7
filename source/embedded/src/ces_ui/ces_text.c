@@ -270,13 +270,13 @@ static void tw_refresh(TW_T *w)
 
     lv_obj_update_layout(w->label);
     lh = lv_obj_get_height(w->label);
-    bh = lv_obj_get_height(w->box);
-    ly = (lh > bh) ? (bh - lh) : 0;
+    bh = lv_obj_get_content_height(w->box);
+    ly = (lh > bh) ? (bh - lh) : (bh - lh) / 2;
     lv_obj_set_y(w->label, ly);
 
     lv_label_get_letter_pos(w->label, w->shown_cp, &pos);
     lv_obj_set_pos(w->caret, lv_obj_get_x(w->label) + pos.x - 1, ly + pos.y + 4);
-    lv_obj_set_size(w->caret, 3, lv_font_get_line_height(ces_fonts->serif_30) - 10);
+    lv_obj_set_size(w->caret, 3, lv_font_get_line_height(ces_fonts->sans_24) - 10);
 
     if (busy) {
         w->typed_at = now;
@@ -288,6 +288,12 @@ static void tw_refresh(TW_T *w)
     }
 }
 
+static void tw_resize_cb(lv_event_t *e)
+{
+    (void)e;
+    if (s_tw.label) tw_refresh(&s_tw);
+}
+
 static void tw_timer_cb(lv_timer_t *timer)
 {
     TW_T    *w = &s_tw;
@@ -295,7 +301,7 @@ static void tw_timer_cb(lv_timer_t *timer)
 
     (void)timer;
     if (w->shown >= w->text_len) {
-        tw_refresh(w);
+        if (w->caret_on || !lv_obj_has_flag(w->caret, LV_OBJ_FLAG_HIDDEN)) tw_refresh(w);
         return;
     }
     step = 1 + (w->text_len - w->shown) / (w->fast ? 8 : 48);
@@ -329,8 +335,8 @@ lv_obj_t *ces_typewriter_create(lv_obj_t *parent)
     lv_label_set_long_mode(w->label, LV_LABEL_LONG_WRAP);
     lv_label_set_text(w->label, "");
     lv_obj_set_width(w->label, lv_pct(100));
-    lv_obj_set_style_text_font(w->label, ces_fonts->serif_30, 0);
-    lv_obj_set_style_text_color(w->label, CES_C(CES_COLOR_INK), 0);
+    lv_obj_set_style_text_font(w->label, ces_fonts->sans_24, 0);
+    ces_bind_text(w->label, CES_COLOR_INK, 0);
     lv_obj_set_style_text_align(w->label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_line_space(w->label, 4, 0);
     lv_obj_set_pos(w->label, 0, 0);
@@ -338,7 +344,7 @@ lv_obj_t *ces_typewriter_create(lv_obj_t *parent)
     w->caret = lv_obj_create(w->box);
     lv_obj_remove_flag(w->caret, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_remove_flag(w->caret, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_bg_color(w->caret, CES_C(CES_COLOR_ACCENT), 0);
+    ces_bind_bg(w->caret, CES_COLOR_ACCENT, 0);
     lv_obj_set_style_bg_opa(w->caret, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(w->caret, 0, 0);
     lv_obj_set_style_radius(w->caret, 1, 0);
@@ -346,8 +352,14 @@ lv_obj_t *ces_typewriter_create(lv_obj_t *parent)
     lv_obj_add_flag(w->caret, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_size(w->caret, 3, 22);
 
+    lv_obj_add_event_cb(w->box, tw_resize_cb, LV_EVENT_SIZE_CHANGED, NULL);
     w->timer = lv_timer_create(tw_timer_cb, TW_TICK_MS, NULL);
     return w->box;
+}
+
+bool ces_typewriter_busy(void)
+{
+    return s_tw.shown < s_tw.text_len;
 }
 
 void ces_typewriter_reset(lv_obj_t *tw)

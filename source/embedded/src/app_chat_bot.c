@@ -14,6 +14,7 @@
 #include "app_lowpower.h"
 #include "ces_mode.h"
 #include "ces_ui.h"
+#include "ces_voice.h"
 
 #if defined(ENABLE_WIFI) && (ENABLE_WIFI == 1)
 #include "tkl_wifi.h"
@@ -123,20 +124,7 @@ static void __ai_chat_handle_event(AI_NOTIFY_EVENT_T *event)
             AI_NOTIFY_MIC_DATA_T *mic_data = (AI_NOTIFY_MIC_DATA_T *)event->data;
             const int16_t        *pcm      = (const int16_t *)mic_data->data;
             uint32_t              samples  = mic_data->data_len / 2;
-            uint32_t              peak     = 0;
-            uint32_t              i;
-
-            for (i = 0; i < samples; i++) {
-                int32_t value = pcm[i];
-
-                if (value < 0) {
-                    value = -value;
-                }
-                if ((uint32_t)value > peak) {
-                    peak = (uint32_t)value;
-                }
-            }
-            ces_ui_push_mic_level(peak);
+            ces_ui_push_mic_level(ces_voice_mic_frame(pcm, samples));
         } break;
 
         case AI_USER_EVT_MODE_STATE_UPDATE: {

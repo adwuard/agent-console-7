@@ -52,8 +52,8 @@ static uint32_t  s_last_ms;
  * differ only by a constant phase lag, so the ribbons stay parallel: they
  * echo without drifting into each other (crossing layers read as dizzy). */
 static WAVE_T s_waves[] = {
-    {3.14f, 0.46f, 0.9f, 0.34f, 3.0f, 50.0f, 0.0f,  7.0f, 2.6f, 3,  95, 0xE7B4A2},
-    {3.14f, 0.46f, 2.1f, 0.22f, 2.4f, 42.0f, 0.0f,  8.0f, 3.0f, 3, 135, 0xDF9A7E},
+    {3.14f, 0.46f, 0.9f, 0.34f, 3.0f, 50.0f, 0.0f,  7.0f, 2.6f, 3,  95, CES_COLOR_ORB_IDLE},
+    {3.14f, 0.46f, 2.1f, 0.22f, 2.4f, 42.0f, 0.0f,  8.0f, 3.0f, 3, 135, CES_COLOR_ACCENT},
     {3.14f, 0.46f, 4.0f, 0.11f, 1.8f, 34.0f, 0.0f,  9.0f, 3.4f, 4, 185, CES_COLOR_ACCENT_DEEP},
     {3.14f, 0.46f, 5.2f, 0.00f, 1.2f, 28.0f, 0.0f, 10.0f, 3.8f, 5, 240, CES_COLOR_ACCENT},
 };
@@ -109,7 +109,7 @@ static void wave_draw_cb(lv_event_t *e)
         }
 
         lv_draw_line_dsc_init(&d);
-        d.color       = lv_color_hex(w->color);
+        d.color       = CES_C(w->color);
         d.width       = w->width;
         d.opa         = w->opa;
         d.round_start = 1;

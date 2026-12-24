@@ -4,6 +4,14 @@ CES trade-show demo: voice AI agent with a Claude-style light UI, reactive parti
 
 Embedded firmware scaffolded from `TuyaOpenSDK/tools/app_template/base` into `source/embedded/`. Build with `cd source/embedded && tos.py build`.
 
+## 导航和语音
+
+轻点设置面板的空白处或面板外的背景即可退出。
+
+按住右下角的红色麦克风按钮说话。按下后按钮固定在右下角，音量条向左展开。新的音量柱从麦克风旁出现，随声音强弱变化并向左滚动。松开结束收音后，音量条收回。唤醒与自由对话模式仍使用点按唤醒。AI 在其他页面回复时会出现半透明字幕，点一下可收起。以下为 LVGL 本地渲染，使用模拟音量和文字输入。
+
+![麦克风展开、音量柱向左滚动和收起](docs/oven/mic-energy.gif)
+
 ## Layout
 
 ```

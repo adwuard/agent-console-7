@@ -106,7 +106,7 @@ static lv_obj_t *dot(lv_obj_t *parent, int32_t d, uint32_t color, lv_opa_t opa, 
     lv_obj_set_size(o, d, d);
     lv_obj_set_pos(o, x, y);
     lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(o, lv_color_hex(color), 0);
+    lv_obj_set_style_bg_color(o, CES_C(color), 0);
     lv_obj_set_style_bg_opa(o, opa, 0);
     return o;
 }
@@ -118,7 +118,7 @@ static lv_obj_t *ring(lv_obj_t *parent, int32_t d, uint32_t color, lv_opa_t opa)
     lv_obj_set_pos(o, AX - d / 2, AY - d / 2);
     lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_border_width(o, 1, 0);
-    lv_obj_set_style_border_color(o, lv_color_hex(color), 0);
+    lv_obj_set_style_border_color(o, CES_C(color), 0);
     lv_obj_set_style_border_opa(o, opa, 0);
     return o;
 }
@@ -128,7 +128,7 @@ static lv_obj_t *mk_label(lv_obj_t *parent, const lv_font_t *font, uint32_t colo
     lv_obj_t *l = lv_label_create(parent);
     lv_label_set_text(l, text);
     lv_obj_set_style_text_font(l, font, 0);
-    lv_obj_set_style_text_color(l, lv_color_hex(color), 0);
+    lv_obj_set_style_text_color(l, CES_C(color), 0);
     return l;
 }
 

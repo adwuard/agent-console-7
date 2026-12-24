@@ -203,6 +203,29 @@ static void close_cb(lv_event_t *e)
     ces_settings_close();
 }
 
+/* LVGL sends a tap on a non-clickable label to its scrollable parent.
+ * Treat only exposed sheet background as a dismissal target. */
+static void blank_tap_cb(lv_event_t *e)
+{
+    lv_obj_t *target = lv_event_get_target(e);
+    if (target != lv_event_get_current_target(e)) return;
+    if (target == s_sh.sheet) {
+        lv_indev_t *input = lv_event_get_indev(e);
+        if (!input || lv_indev_get_type(input) != LV_INDEV_TYPE_POINTER) return;
+        lv_point_t p;
+        lv_indev_get_point(input, &p);
+        uint32_t count = lv_obj_get_child_count(target);
+        for (uint32_t i = 0; i < count; ++i) {
+            lv_obj_t *child = lv_obj_get_child(target, i);
+            if (lv_obj_has_flag(child, LV_OBJ_FLAG_HIDDEN)) continue;
+            lv_area_t a;
+            lv_obj_get_click_area(child, &a);
+            if (p.x >= a.x1 && p.x <= a.x2 && p.y >= a.y1 && p.y <= a.y2) return;
+        }
+    }
+    ces_settings_close();
+}
+
 static void slider_cb(lv_event_t *e)
 {
     int32_t vol = lv_slider_get_value(lv_event_get_target(e));
@@ -577,11 +600,13 @@ void ces_settings_create(lv_obj_t *parent)
     lv_obj_set_style_border_width(s_sh.scrim, 0, 0);
     lv_obj_set_style_pad_all(s_sh.scrim, 0, 0);
     lv_obj_set_style_radius(s_sh.scrim, 0, 0);
-    lv_obj_add_event_cb(s_sh.scrim, close_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_flag(s_sh.scrim, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(s_sh.scrim, blank_tap_cb, LV_EVENT_SHORT_CLICKED, NULL);
     lv_obj_add_flag(s_sh.scrim, LV_OBJ_FLAG_HIDDEN);
 
     s_sh.sheet = lv_obj_create(s_sh.scrim);
-    lv_obj_add_flag(s_sh.sheet, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(s_sh.sheet, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(s_sh.sheet, blank_tap_cb, LV_EVENT_SHORT_CLICKED, NULL);
     lv_obj_set_scroll_dir(s_sh.sheet, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(s_sh.sheet, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_size(s_sh.sheet, SHEET_W, CES_SCREEN_H);

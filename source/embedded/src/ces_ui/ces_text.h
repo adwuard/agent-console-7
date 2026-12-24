@@ -20,6 +20,8 @@ void ces_text_clean(char *dst, uint32_t dst_size, const char *src);
 /* Creates a typewriter box: children are clipped, newest text stays visible. */
 lv_obj_t *ces_typewriter_create(lv_obj_t *parent);
 
+bool ces_typewriter_busy(void);
+
 void ces_typewriter_reset(lv_obj_t *tw);
 
 void ces_typewriter_push(lv_obj_t *tw, const char *utf8);

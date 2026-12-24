@@ -26,6 +26,7 @@
 #include "ces_text.h"
 #include "ces_theme.h"
 #include "ces_wave.h"
+#include "ces_voice.h"
 #include "ces_wifi.h"
 #include "ces_wifi_icon.h"
 
@@ -196,6 +197,7 @@ static void view_refresh(void)
 
     ces_orb_set_state(s_v.orb, st);
     lv_label_set_text(s_v.status, status);
+    lv_obj_set_width(s_v.hint, st == CES_ORB_LISTEN ? CES_PTT_STRIP_X - 12 : CES_SCREEN_W);
     lv_label_set_text(s_v.hint, hint);
     lv_obj_set_style_text_opa(s_v.hint, (hint[0] == '\0') ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
     if (s_v.online) {
@@ -342,13 +344,15 @@ static void ptt_start(void)
         view_toast(ces_str(CES_STR_TOAST_NO_MIC));
         return;
     }
-    /* In wake and free modes the dot is a tap-to-wake button; holding has no meaning. */
+    /* In wake and free modes the microphone is a tap-to-wake button; holding has no meaning. */
     if ((OPRT_OK == ai_mode_get_curr_mode(&mode)) &&
         ((mode == AI_CHAT_MODE_WAKEUP) || (mode == AI_CHAT_MODE_FREE))) {
+        ces_voice_begin_input();
         ai_mode_handle_key(TDL_BUTTON_PRESS_SINGLE_CLICK, NULL);
         return;
     }
 #endif
+    ces_voice_begin_input();
     s_ptt_held    = true;
     s_ptt_down_ms = (uint32_t)tal_system_get_millisecond();
 #ifndef LVGL_PC_SIMULATOR
@@ -463,8 +467,6 @@ static void view_build(void)
     lv_obj_set_style_text_align(s_v.user, LV_TEXT_ALIGN_CENTER, 0);
 
     s_v.tw = ces_typewriter_create(lv_screen_active());
-    lv_obj_set_pos(s_v.tw, CES_PAD_X, CES_REPLY_Y);
-    lv_obj_set_size(s_v.tw, CES_SCREEN_W - 2 * CES_PAD_X, CES_REPLY_H);
 
     s_v.hint = lv_label_create(lv_screen_active());
     lv_label_set_text(s_v.hint, "");
@@ -474,21 +476,10 @@ static void view_build(void)
     lv_obj_set_style_text_font(s_v.hint, ces_fonts->sans_16, 0);
     lv_obj_set_style_text_color(s_v.hint, CES_C(CES_COLOR_INK_FAINT), 0);
 
-    /* Small red dot in the bottom-right corner: push-to-talk in hold mode,
-     * tap-to-wake in wake mode. Created before the menu pages so they cover it. */
-    ptt = lv_button_create(lv_screen_active());
-    lv_obj_remove_flag(ptt, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(ptt, CES_PTT_D, CES_PTT_D);
-    lv_obj_set_pos(ptt, CES_PTT_CX - CES_PTT_D / 2, CES_PTT_CY - CES_PTT_D / 2);
-    lv_obj_set_style_radius(ptt, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(ptt, CES_C(CES_COLOR_RED), 0);
-    lv_obj_set_style_bg_opa(ptt, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(ptt, CES_C(CES_COLOR_RED_DEEP), LV_STATE_PRESSED);
-    lv_obj_set_style_border_color(ptt, CES_C(CES_COLOR_RED_DEEP), 0);
-    lv_obj_set_style_border_width(ptt, 2, 0);
-    lv_obj_set_style_shadow_color(ptt, CES_C(CES_COLOR_RED_DEEP), 0);
-    lv_obj_set_style_shadow_width(ptt, 14, 0);
-    lv_obj_set_style_shadow_opa(ptt, LV_OPA_20, 0);
+    ces_pages_init(lv_screen_active());
+
+    /* Keep push-to-talk above each agent page, below modal editors. */
+    ptt = ces_voice_create(lv_screen_active(), s_v.tw);
     lv_obj_add_event_cb(ptt, ptt_press_cb, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(ptt, ptt_release_cb, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(ptt, ptt_release_cb, LV_EVENT_PRESS_LOST, NULL);
@@ -505,13 +496,12 @@ static void view_build(void)
     s_v.toast_timer = lv_timer_create(toast_timer_cb, CES_TOAST_MS, NULL);
     lv_timer_pause(s_v.toast_timer);
 
-    ces_pages_init(lv_screen_active());
     ces_settings_create(lv_screen_active());
 
     s_v.greeting = true;
+    s_ui_built = true;
     view_show_greeting();
     view_refresh();
-    s_ui_built = true;
 }
 
 /* Peaks decay only when no fresh audio frame arrived, so slow frame rates do not flicker. */
@@ -531,6 +521,10 @@ static void level_timer_cb(lv_timer_t *timer)
     if (lv_tick_elaps(s_spk_tick) > 150) {
         s_spk_level *= 0.80f;
     }
+    bool listening = s_ptt_held || s_v.state == CES_ORB_LISTEN;
+    bool chat = ces_pages_active() == CES_PAGE_CHAT;
+    bool allow_overlay = ces_ui_can_navigate() && !ces_settings_is_open();
+    ces_voice_tick(listening, s_v.state == CES_ORB_SPEAK, chat, allow_overlay);
     ces_orb_set_level(level);
     ces_wave_set_level(level);
 }
@@ -693,6 +687,7 @@ static void chat_disp_user_msg(char *string)
     ces_lock();
     ces_text_clean(s_v.user_text, sizeof(s_v.user_text), string);
     lv_label_set_text_fmt(s_v.user, "%s: %s", ces_str(CES_STR_YOU), s_v.user_text);
+    ces_voice_begin_input();
     s_v.greeting = false;
     ces_typewriter_reset(s_v.tw);
     ces_typewriter_set_caret(s_v.tw, true);
@@ -705,6 +700,8 @@ static void chat_disp_ai_msg(char *string)
     ces_typewriter_reset(s_v.tw);
     tw_ai_prefix();
     ces_typewriter_push(s_v.tw, string);
+    s_v.greeting = false;
+    ces_voice_reply(string);
     ces_typewriter_set_caret(s_v.tw, true);
     ces_unlock();
 }
@@ -722,6 +719,8 @@ static void chat_stream_data(char *string)
 {
     ces_lock();
     ces_typewriter_push(s_v.tw, string);
+    s_v.greeting = false;
+    ces_voice_reply(string);
     ces_unlock();
 }
 
@@ -1451,6 +1450,16 @@ static void wifi_close(void)
 }
 #endif /* LVGL_PC_SIMULATOR */
 
+bool ces_ui_can_navigate(void)
+{
+#ifndef LVGL_PC_SIMULATOR
+    if (s_wf_open || s_qr_overlay) {
+        return false;
+    }
+#endif
+    return s_ui_built && !s_v.pairing;
+}
+
 void ces_ui_show_wifi(void)
 {
 #ifndef LVGL_PC_SIMULATOR
@@ -1487,6 +1496,7 @@ void ces_ui_on_mode_state(uint32_t state)
     ces_lock();
     switch (state) {
     case CES_STATE_LISTEN:
+        ces_voice_begin_input();
         s_v.state = CES_ORB_LISTEN;
         break;
     case CES_STATE_UPLOAD:

@@ -1,8 +1,6 @@
 /**
  * @file ces_theme.h
  * @brief Design tokens for the CES demo UI: colour, type, layout.
- *
- * Palette follows a warm light theme: ivory paper, dark ink, one terracotta accent.
  */
 #ifndef __CES_THEME_H__
 #define __CES_THEME_H__
@@ -17,20 +15,27 @@ extern "C" {
 /***********************************************************
 ************************colour tokens**********************
 ***********************************************************/
-#define CES_C(hex) lv_color_hex(hex)
+typedef enum {
+    CES_THEME_EMBER, CES_THEME_IVORY, CES_THEME_OCEAN, CES_THEME_COUNT
+} CES_THEME_E;
 
-#define CES_COLOR_BG        0xF4F3EE /* paper */
-#define CES_COLOR_SURFACE   0xEAE8DF /* settings sheet, key cap */
-#define CES_COLOR_LINE      0xC9C5B5 /* hairlines */
-#define CES_COLOR_INK       0x262625 /* primary text */
-#define CES_COLOR_INK_SOFT  0x5A5950 /* secondary text */
-#define CES_COLOR_INK_FAINT 0x716F64 /* hints */
-#define CES_COLOR_ACCENT    0xD97757 /* terracotta */
-#define CES_COLOR_ACCENT_DEEP 0xB4552F
-#define CES_COLOR_RED       0xD23B2B /* BIG RED button dome */
-#define CES_COLOR_RED_DEEP  0x8E231A /* bezel + pressed dome */
-#define CES_COLOR_ORB_IDLE  0xA79F8A
-#define CES_COLOR_ON_ACCENT 0xFFFFFF
+typedef enum {
+    CES_COLOR_BG, CES_COLOR_SURFACE, CES_COLOR_CARD, CES_COLOR_LINE,
+    CES_COLOR_INK, CES_COLOR_INK_SOFT, CES_COLOR_INK_FAINT,
+    CES_COLOR_ACCENT, CES_COLOR_ACCENT_DEEP, CES_COLOR_ON_ACCENT,
+    CES_COLOR_ORB_IDLE, CES_COLOR_RED, CES_COLOR_RED_DEEP,
+    CES_COLOR_COUNT
+} CES_COLOR_E;
+
+#define CES_C(key) ces_theme_color(key)
+lv_color_t ces_theme_color(uint32_t key);
+CES_THEME_E ces_theme_get(void);
+bool ces_theme_select(CES_THEME_E theme);
+
+/* Bind permanent colours once on creation. State-dependent colours use CES_C at refresh. */
+void ces_bind_bg(lv_obj_t *obj, CES_COLOR_E role, lv_style_selector_t selector);
+void ces_bind_text(lv_obj_t *obj, CES_COLOR_E role, lv_style_selector_t selector);
+void ces_bind_border(lv_obj_t *obj, CES_COLOR_E role, lv_style_selector_t selector);
 
 /***********************************************************
 *************************type scale************************
@@ -58,15 +63,17 @@ extern const CES_FONTS_T *const ces_fonts;
 #define CES_ORB_CY   236
 #define CES_ORB_R    136
 
-/* PTT / wake dot, tucked into the bottom-right corner of the screen. */
-#define CES_PTT_CX   958
-#define CES_PTT_CY   538
-#define CES_PTT_D    48
+/* PTT / wake microphone, tucked into the bottom-right corner of the screen. */
+#define CES_PTT_CX   976
+#define CES_PTT_CY   554
+#define CES_PTT_D    72
+#define CES_PTT_STRIP_X 612
 
 #define CES_STATUS_Y 396
 #define CES_USER_Y   432
-#define CES_REPLY_Y  484
-#define CES_REPLY_H  76
+#define CES_REPLY_X  96
+#define CES_REPLY_Y  476
+#define CES_REPLY_H  72
 #define CES_HINT_Y   566
 
 /***********************************************************
