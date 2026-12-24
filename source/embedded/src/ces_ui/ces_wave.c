@@ -147,6 +147,7 @@ static void wave_timer_cb(lv_timer_t *timer)
     }
     s_last_ms = now;
 
+    if (!lv_obj_is_visible(s_wave)) return;
     for (int i = 0; i < (int)(sizeof(s_waves) / sizeof(s_waves[0])); i++) {
         WAVE_T *w    = &s_waves[i];
         float   want = s_target * w->gain;

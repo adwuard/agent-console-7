@@ -14,7 +14,13 @@ extern "C" {
 #endif
 
 /* Creates the sheet (hidden) and its scrim. Call the hooks below from ces_ui.c. */
-void ces_settings_create(lv_obj_t *parent);
+void ces_settings_create(lv_obj_t *parent, lv_obj_t *gear);
+
+void ces_settings_agent_open(void);
+void ces_settings_agent_dismiss(void);
+void ces_settings_agent_volume(int volume);
+void ces_settings_agent_cancel(void);
+bool ces_settings_agent_busy(void);
 
 void ces_settings_open(void);
 
@@ -31,6 +37,8 @@ bool ces_settings_reduce_motion(void);
 
 /* Supplied by ces_ui.c. */
 void ces_ui_on_language_changed(void);
+void ces_ui_on_theme_changed(void);
+void ces_ui_on_avatar_changed(void);
 
 void ces_ui_on_volume_changed(int volume);
 

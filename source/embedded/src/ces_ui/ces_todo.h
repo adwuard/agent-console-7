@@ -2,8 +2,7 @@
  * @file ces_todo.h
  * @brief AI TODOs page: local task list with add/edit/toggle/remove.
  *
- * The list is the demo-side state an agent MCP tool would drive; the model
- * functions are safe to call from outside the UI thread's event handlers.
+ * UI and MCP share the list. Callers outside LVGL must hold the display lock.
  */
 #ifndef __CES_TODO_H__
 #define __CES_TODO_H__
@@ -24,9 +23,17 @@ bool ces_todo_toggle(int idx);
 
 bool ces_todo_remove(int idx);
 
+bool ces_todo_editing(void);
+
 int ces_todo_count(void);
 
+/* Session IDs stay attached to a task when other rows move or disappear. */
+int ces_todo_id(int idx);
+
 const char *ces_todo_text(int idx, bool *done);
+
+const char *ces_todo_agent_action(const char *action, int id, const char *text);
+void ces_todo_agent_cancel(void);
 
 void ces_todo_ui_create(lv_obj_t *parent);
 

@@ -11,6 +11,10 @@
 #include <string.h>
 
 #include "ces_attract.h"
+#include "ces_cursor.h"
+#include "ces_todo.h"
+#include "ces_oven.h"
+#include "ces_weather.h"
 #include "ces_audio.h"
 #include "ces_key.h"
 #include "ces_bright.h"
@@ -18,6 +22,7 @@
 #include "ces_i18n.h"
 #include "ces_mode.h"
 #include "ces_theme.h"
+#include "ces_pet.h"
 #include "ces_ui.h"
 #include "ces_wifi.h"
 #include "tal_api.h"
@@ -55,11 +60,17 @@
 ***********************typedef define***********************
 ***********************************************************/
 typedef struct {
-    lv_obj_t *scrim;
+    lv_obj_t *gear, *scrim;
+    bool requested, agent_opened, volume_pending;
+    int volume_target;
     lv_obj_t *sheet;
     lv_obj_t *title;
     lv_obj_t *close;
     lv_obj_t *lang_title;
+    lv_obj_t *avatar_title, *avatar_btn[2], *avatar_lab[2];
+    lv_obj_t *theme_title;
+    lv_obj_t *theme_btn[CES_THEME_COUNT];
+    lv_obj_t *theme_lab[CES_THEME_COUNT];
     lv_obj_t *vol_title;
     lv_obj_t *bright_title;
     lv_obj_t *kiosk_title;
@@ -157,6 +168,28 @@ static void anim_start(lv_anim_exec_xcb_t cb, void *var, int32_t from, int32_t t
     lv_anim_start(&a);
 }
 
+static void avatar_cb(lv_event_t *e)
+{
+    bool duck = lv_event_get_current_target(e) == s_sh.avatar_btn[0];
+    if (duck != ces_pet_enabled() && ces_pet_enable(duck)) ces_ui_on_avatar_changed();
+    ces_settings_refresh();
+}
+
+static void theme_cb(lv_event_t *e)
+{
+    lv_obj_t *btn = lv_event_get_current_target(e);
+    for (int i = 0; i < CES_THEME_COUNT; ++i) {
+        if (s_sh.theme_btn[i] != btn || (CES_THEME_E)i == ces_theme_get()) continue;
+        if (!ces_theme_select((CES_THEME_E)i)) {
+            ces_ui_toast(ces_str(CES_STR_SAVE_FAILED));
+            return;
+        }
+        ces_ui_on_theme_changed();
+        ces_settings_refresh();
+        break;
+    }
+}
+
 static void lang_row_cb(lv_event_t *e)
 {
     CES_LANG_E lang = (CES_LANG_E)(intptr_t)lv_event_get_user_data(e);
@@ -231,6 +264,7 @@ static void slider_cb(lv_event_t *e)
     int32_t vol = lv_slider_get_value(lv_event_get_target(e));
 
     lv_label_set_text_fmt(s_sh.vol_value, "%d", (int)vol);
+    s_sh.volume_pending = false;
     ces_ui_on_volume_changed((int)vol);
 }
 
@@ -351,7 +385,7 @@ static lv_obj_t *label_create(lv_obj_t *parent, const lv_font_t *font, uint32_t 
 
     lv_label_set_text(lab, "");
     lv_obj_set_style_text_font(lab, font, 0);
-    lv_obj_set_style_text_color(lab, CES_C(color), 0);
+    ces_bind_text(lab, color, 0);
     return lab;
 }
 
@@ -363,10 +397,10 @@ static lv_obj_t *action_create(lv_obj_t *parent, lv_event_cb_t cb, int32_t x, in
     lv_obj_set_size(btn, w, ACTION_H);
     lv_obj_set_pos(btn, x, y);
     lv_obj_set_style_bg_opa(btn, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(btn, CES_C(CES_COLOR_LINE), LV_PART_MAIN | LV_STATE_PRESSED);
+    ces_bind_bg(btn, CES_COLOR_LINE, LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_set_style_border_width(btn, 1, LV_PART_MAIN);
-    lv_obj_set_style_border_color(btn, CES_C(CES_COLOR_LINE), LV_PART_MAIN);
+    ces_bind_border(btn, CES_COLOR_LINE, LV_PART_MAIN);
     lv_obj_set_style_radius(btn, 12, LV_PART_MAIN);
     lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
     lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, NULL);
@@ -408,7 +442,7 @@ static void hairline(lv_obj_t *parent, int32_t y)
     lv_obj_remove_flag(line, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_size(line, SHEET_W - 2 * SHEET_PAD, 1);
     lv_obj_set_pos(line, SHEET_PAD, y);
-    lv_obj_set_style_bg_color(line, CES_C(CES_COLOR_LINE), 0);
+    ces_bind_bg(line, CES_COLOR_LINE, 0);
     lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(line, 0, 0);
     lv_obj_set_style_pad_all(line, 0, 0);
@@ -576,13 +610,14 @@ static void hw_timer_cb(lv_timer_t *timer)
 /***********************************************************
 ********************public function*************************
 ***********************************************************/
-void ces_settings_create(lv_obj_t *parent)
+void ces_settings_create(lv_obj_t *parent, lv_obj_t *gear)
 {
-    int32_t  i, y;
+    int32_t  i;
     uint8_t *val = NULL;
     size_t   len = 0;
 
     memset(&s_sh, 0, sizeof(s_sh));
+    s_sh.gear = gear;
     if ((OPRT_OK == tal_kv_get(KV_MOTION, &val, &len)) && (val != NULL) && (len == 1)) {
         s_sh.reduce_motion = (val[0] != 0);
     }
@@ -595,7 +630,7 @@ void ces_settings_create(lv_obj_t *parent)
     lv_obj_remove_flag(s_sh.scrim, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(s_sh.scrim, lv_pct(100), lv_pct(100));
     lv_obj_set_pos(s_sh.scrim, 0, 0);
-    lv_obj_set_style_bg_color(s_sh.scrim, CES_C(CES_COLOR_INK), 0);
+    lv_obj_set_style_bg_color(s_sh.scrim, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(s_sh.scrim, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(s_sh.scrim, 0, 0);
     lv_obj_set_style_pad_all(s_sh.scrim, 0, 0);
@@ -611,11 +646,11 @@ void ces_settings_create(lv_obj_t *parent)
     lv_obj_set_scrollbar_mode(s_sh.sheet, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_size(s_sh.sheet, SHEET_W, CES_SCREEN_H);
     lv_obj_set_pos(s_sh.sheet, CES_SCREEN_W - SHEET_W, 0);
-    lv_obj_set_style_bg_color(s_sh.sheet, CES_C(CES_COLOR_SURFACE), 0);
+    ces_bind_bg(s_sh.sheet, CES_COLOR_SURFACE, 0);
     lv_obj_set_style_bg_opa(s_sh.sheet, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s_sh.sheet, 1, 0);
     lv_obj_set_style_border_side(s_sh.sheet, LV_BORDER_SIDE_LEFT, 0);
-    lv_obj_set_style_border_color(s_sh.sheet, CES_C(CES_COLOR_LINE), 0);
+    ces_bind_border(s_sh.sheet, CES_COLOR_LINE, 0);
     lv_obj_set_style_pad_all(s_sh.sheet, 0, 0);
     /* Breathing room below the last row when scrolled to the end. */
     lv_obj_set_style_pad_bottom(s_sh.sheet, SHEET_PAD_BTM, 0);
@@ -632,20 +667,20 @@ void ces_settings_create(lv_obj_t *parent)
 
     /* Close: an X drawn with two strokes. */
     s_sh.close = row_create(s_sh.sheet, close_cb, NULL);
-    lv_obj_set_size(s_sh.close, 44, 44);
-    lv_obj_set_pos(s_sh.close, SHEET_W - SHEET_PAD - 8, 16);
+    lv_obj_set_size(s_sh.close, 56, 56);
+    lv_obj_set_pos(s_sh.close, SHEET_W - 72, 5);
     lv_obj_set_style_pad_all(s_sh.close, 14, 0);
     lv_obj_add_event_cb(s_sh.close, close_draw_cb, LV_EVENT_DRAW_MAIN, NULL);
 
     s_sh.lang_title = label_create(s_sh.sheet, ces_fonts->sans_16, CES_COLOR_INK_SOFT);
     lv_obj_set_pos(s_sh.lang_title, SHEET_PAD, 56);
 
-    y = 76;
     for (i = 0; i < CES_LANG_MAX; i++) {
         lv_obj_t *lab;
 
         s_sh.lang_row[i] = row_create(s_sh.sheet, lang_row_cb, (void *)(intptr_t)i);
-        lv_obj_set_pos(s_sh.lang_row[i], SHEET_PAD, y);
+        lv_obj_set_size(s_sh.lang_row[i], 172, ROW_H);
+        lv_obj_set_pos(s_sh.lang_row[i], SHEET_PAD + 184 * (i % 2), 76 + ROW_H * (i / 2));
         lab = label_create(s_sh.lang_row[i], ces_fonts->sans_20, CES_COLOR_INK);
         lv_label_set_text(lab, ces_lang_name((CES_LANG_E)i));
         lv_obj_align(lab, LV_ALIGN_LEFT_MID, 4, 0);
@@ -658,73 +693,97 @@ void ces_settings_create(lv_obj_t *parent)
         lv_obj_set_style_radius(s_sh.lang_dot[i], LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_border_width(s_sh.lang_dot[i], 0, 0);
         lv_obj_set_style_pad_all(s_sh.lang_dot[i], 0, 0);
-
-        y += ROW_H;
     }
 
-    hairline(s_sh.sheet, 244);
+    s_sh.theme_title = label_create(s_sh.sheet, ces_fonts->sans_16, CES_COLOR_INK_SOFT);
+    lv_obj_set_pos(s_sh.theme_title, SHEET_PAD, 160);
+    for (i = 0; i < CES_THEME_COUNT; ++i) {
+        lv_obj_t *btn = action_create(s_sh.sheet, theme_cb, SHEET_PAD + 122 * i, 186, 112);
+        lv_obj_set_height(btn, 44);
+        lv_obj_set_style_pad_all(btn, 0, 0);
+        s_sh.theme_btn[i] = btn;
+        s_sh.theme_lab[i] = label_create(btn, ces_fonts->sans_16, CES_COLOR_INK);
+        lv_obj_center(s_sh.theme_lab[i]);
+    }
+
+    s_sh.avatar_title = label_create(s_sh.sheet, ces_fonts->sans_16, CES_COLOR_INK_SOFT);
+    lv_obj_set_pos(s_sh.avatar_title, SHEET_PAD, 252);
+    for (i = 0; i < 2; ++i) {
+        lv_obj_t *btn = action_create(s_sh.sheet, avatar_cb, 194 + 100*i, 240, 94);
+        lv_obj_set_height(btn, 42);
+        lv_obj_set_style_pad_all(btn, 0, 0);
+        s_sh.avatar_btn[i] = btn;
+        s_sh.avatar_lab[i] = label_create(btn, ces_fonts->sans_16, CES_COLOR_INK);
+        lv_obj_center(s_sh.avatar_lab[i]);
+    }
+
+    hairline(s_sh.sheet, 292);
 
     s_sh.vol_title = label_create(s_sh.sheet, ces_fonts->sans_16, CES_COLOR_INK_SOFT);
-    lv_obj_set_pos(s_sh.vol_title, SHEET_PAD, 252);
+    lv_obj_set_pos(s_sh.vol_title, SHEET_PAD, 298);
 
     s_sh.vol_value = label_create(s_sh.sheet, ces_fonts->sans_20, CES_COLOR_INK);
-    lv_obj_set_pos(s_sh.vol_value, SHEET_W - SHEET_PAD - 60, 248);
+    lv_obj_set_pos(s_sh.vol_value, SHEET_W - SHEET_PAD - 60, 294);
     lv_obj_set_width(s_sh.vol_value, 60);
     lv_obj_set_style_text_align(s_sh.vol_value, LV_TEXT_ALIGN_RIGHT, 0);
 
     /* Slider gets extra air above (title row) and below (motion row). */
     s_sh.slider = lv_slider_create(s_sh.sheet);
     lv_obj_set_size(s_sh.slider, SHEET_W - 2 * SHEET_PAD, 12);
-    lv_obj_set_pos(s_sh.slider, SHEET_PAD, 294);
+    lv_obj_set_pos(s_sh.slider, SHEET_PAD, 333);
     lv_slider_set_range(s_sh.slider, 0, 100);
-    lv_obj_set_style_bg_color(s_sh.slider, CES_C(CES_COLOR_LINE), LV_PART_MAIN);
+    ces_bind_bg(s_sh.slider, CES_COLOR_LINE, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(s_sh.slider, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(s_sh.slider, CES_C(CES_COLOR_ACCENT), LV_PART_INDICATOR);
+    ces_bind_bg(s_sh.slider, CES_COLOR_ACCENT, LV_PART_INDICATOR);
     lv_obj_set_style_bg_opa(s_sh.slider, LV_OPA_COVER, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(s_sh.slider, CES_C(CES_COLOR_BG), LV_PART_KNOB);
-    lv_obj_set_style_border_color(s_sh.slider, CES_C(CES_COLOR_ACCENT), LV_PART_KNOB);
+    ces_bind_bg(s_sh.slider, CES_COLOR_BG, LV_PART_KNOB);
+    ces_bind_border(s_sh.slider, CES_COLOR_ACCENT, LV_PART_KNOB);
     lv_obj_set_style_border_width(s_sh.slider, 2, LV_PART_KNOB);
     lv_obj_set_style_pad_all(s_sh.slider, 6, LV_PART_KNOB);
     lv_obj_add_event_cb(s_sh.slider, slider_cb, LV_EVENT_VALUE_CHANGED, NULL);
 
     s_sh.motion_title = label_create(s_sh.sheet, ces_fonts->sans_20, CES_COLOR_INK);
-    lv_obj_set_pos(s_sh.motion_title, SHEET_PAD, 320);
+    lv_obj_set_pos(s_sh.motion_title, SHEET_PAD, 360);
 
     s_sh.sw = lv_switch_create(s_sh.sheet);
     lv_obj_set_size(s_sh.sw, 52, 30);
-    lv_obj_set_pos(s_sh.sw, SHEET_W - SHEET_PAD - 52, 316);
-    lv_obj_set_style_bg_color(s_sh.sw, CES_C(CES_COLOR_LINE), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(s_sh.sw, CES_C(CES_COLOR_ACCENT), LV_PART_MAIN | LV_STATE_CHECKED);
+    lv_obj_set_pos(s_sh.sw, SHEET_W - SHEET_PAD - 52, 356);
+    ces_bind_bg(s_sh.sw, CES_COLOR_LINE, LV_PART_MAIN);
+    ces_bind_bg(s_sh.sw, CES_COLOR_ACCENT, LV_PART_MAIN | LV_STATE_CHECKED);
     lv_obj_set_style_bg_opa(s_sh.sw, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(s_sh.sw, CES_C(CES_COLOR_ON_ACCENT), LV_PART_INDICATOR);
+    ces_bind_bg(s_sh.sw, CES_COLOR_LINE, LV_PART_INDICATOR);
+    ces_bind_bg(s_sh.sw, CES_COLOR_ACCENT, LV_PART_INDICATOR | LV_STATE_CHECKED);
+    ces_bind_bg(s_sh.sw, CES_COLOR_INK, LV_PART_KNOB);
+    ces_bind_bg(s_sh.sw, CES_COLOR_ON_ACCENT, LV_PART_KNOB | LV_STATE_CHECKED);
+    lv_obj_set_ext_click_area(s_sh.sw, 10);
     lv_obj_set_style_bg_opa(s_sh.sw, LV_OPA_COVER, LV_PART_INDICATOR);
     lv_obj_add_event_cb(s_sh.sw, motion_cb, LV_EVENT_VALUE_CHANGED, NULL);
 
-    hairline(s_sh.sheet, 358);
+    hairline(s_sh.sheet, 394);
 
     s_sh.bright_title = label_create(s_sh.sheet, ces_fonts->sans_16, CES_COLOR_INK_SOFT);
-    lv_obj_set_pos(s_sh.bright_title, SHEET_PAD, 366);
+    lv_obj_set_pos(s_sh.bright_title, SHEET_PAD, 400);
 
     s_sh.bright_value = label_create(s_sh.sheet, ces_fonts->sans_20, CES_COLOR_INK);
-    lv_obj_set_pos(s_sh.bright_value, SHEET_W - SHEET_PAD - 60, 362);
+    lv_obj_set_pos(s_sh.bright_value, SHEET_W - SHEET_PAD - 60, 396);
     lv_obj_set_width(s_sh.bright_value, 60);
     lv_obj_set_style_text_align(s_sh.bright_value, LV_TEXT_ALIGN_RIGHT, 0);
 
     s_sh.bright_slider = lv_slider_create(s_sh.sheet);
     lv_obj_set_size(s_sh.bright_slider, SHEET_W - 2 * SHEET_PAD, 12);
-    lv_obj_set_pos(s_sh.bright_slider, SHEET_PAD, 408);
+    lv_obj_set_pos(s_sh.bright_slider, SHEET_PAD, 433);
     lv_slider_set_range(s_sh.bright_slider, 20, 100);
-    lv_obj_set_style_bg_color(s_sh.bright_slider, CES_C(CES_COLOR_LINE), LV_PART_MAIN);
+    ces_bind_bg(s_sh.bright_slider, CES_COLOR_LINE, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(s_sh.bright_slider, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(s_sh.bright_slider, CES_C(CES_COLOR_ACCENT), LV_PART_INDICATOR);
+    ces_bind_bg(s_sh.bright_slider, CES_COLOR_ACCENT, LV_PART_INDICATOR);
     lv_obj_set_style_bg_opa(s_sh.bright_slider, LV_OPA_COVER, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(s_sh.bright_slider, CES_C(CES_COLOR_BG), LV_PART_KNOB);
-    lv_obj_set_style_border_color(s_sh.bright_slider, CES_C(CES_COLOR_ACCENT), LV_PART_KNOB);
+    ces_bind_bg(s_sh.bright_slider, CES_COLOR_BG, LV_PART_KNOB);
+    ces_bind_border(s_sh.bright_slider, CES_COLOR_ACCENT, LV_PART_KNOB);
     lv_obj_set_style_border_width(s_sh.bright_slider, 2, LV_PART_KNOB);
     lv_obj_set_style_pad_all(s_sh.bright_slider, 6, LV_PART_KNOB);
     lv_obj_add_event_cb(s_sh.bright_slider, bright_cb, LV_EVENT_VALUE_CHANGED, NULL);
 
-    hairline(s_sh.sheet, 452);
+    hairline(s_sh.sheet, 458);
 
     s_sh.kiosk_title = label_create(s_sh.sheet, ces_fonts->sans_16, CES_COLOR_INK_SOFT);
     lv_obj_set_pos(s_sh.kiosk_title, SHEET_PAD, 460);
@@ -894,12 +953,29 @@ void ces_settings_create(lv_obj_t *parent)
     ces_settings_refresh();
 }
 
+static void choice(lv_obj_t *btn, lv_obj_t *lab, const char *text, bool active)
+{
+    lv_label_set_text(lab, text);
+    lv_obj_set_style_text_color(lab, CES_C(active ? CES_COLOR_ON_ACCENT : CES_COLOR_INK), 0);
+    lv_obj_set_style_border_color(btn, CES_C(active ? CES_COLOR_ACCENT : CES_COLOR_LINE), 0);
+    lv_obj_set_style_bg_color(btn, CES_C(active ? CES_COLOR_ACCENT : CES_COLOR_CARD), 0);
+    lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
+}
+
 void ces_settings_refresh(void)
 {
     int32_t i;
 
     lv_label_set_text(s_sh.title, ces_str(CES_STR_SETTINGS_TITLE));
     lv_label_set_text(s_sh.lang_title, ces_str(CES_STR_SETTINGS_LANGUAGE));
+    lv_label_set_text(s_sh.theme_title, ces_str(CES_STR_SETTINGS_THEME));
+    for (i = 0; i < CES_THEME_COUNT; ++i) {
+        choice(s_sh.theme_btn[i], s_sh.theme_lab[i], ces_str((CES_STR_ID_E)(CES_STR_THEME_EMBER + i)),
+               (CES_THEME_E)i == ces_theme_get());
+    }
+    lv_label_set_text(s_sh.avatar_title, ces_str(CES_STR_ASSISTANT_STYLE));
+    choice(s_sh.avatar_btn[0], s_sh.avatar_lab[0], ces_str(CES_STR_PET_DUCK), ces_pet_enabled());
+    choice(s_sh.avatar_btn[1], s_sh.avatar_lab[1], ces_str(CES_STR_PET_ORB), !ces_pet_enabled());
     lv_label_set_text(s_sh.vol_title, ces_str(CES_STR_SETTINGS_VOLUME));
     lv_label_set_text(s_sh.bright_title, ces_str(CES_STR_SETTINGS_BRIGHTNESS));
     {
@@ -995,6 +1071,7 @@ void ces_settings_open(void)
         return;
     }
     s_sh.open = true;
+    if (!ces_cursor_busy()) s_sh.requested = true;
     ces_audio_scan(&s_sh.audio_list); /* cards may have been plugged/unplugged */
     ces_settings_refresh();
     hw_poll_now();
@@ -1012,6 +1089,8 @@ void ces_settings_close(void)
         return;
     }
     s_sh.open = false;
+    s_sh.agent_opened = false;
+    if (!ces_cursor_busy()) s_sh.requested = false;
     if (ces_key_record_active()) {
         ces_key_record_cancel();
         ces_settings_refresh();
@@ -1028,4 +1107,71 @@ bool ces_settings_is_open(void)
 bool ces_settings_reduce_motion(void)
 {
     return s_sh.reduce_motion;
+}
+
+static void reveal_sheet(int open)
+{
+    if (open) {
+        lv_obj_scroll_to_y(s_sh.sheet, 0, LV_ANIM_OFF);
+        ces_settings_open();
+        s_sh.agent_opened = true;
+    } else {
+        ces_settings_close();
+    }
+}
+
+bool ces_settings_agent_busy(void)
+{
+    return ces_cursor_busy() ? s_sh.requested : s_sh.open;
+}
+
+void ces_settings_agent_open(void)
+{
+    if (ces_settings_agent_busy()) return;
+    s_sh.requested = true;
+    ces_cursor_tap(s_sh.gear, reveal_sheet, 1);
+}
+
+void ces_settings_agent_dismiss(void)
+{
+    /* The tool can arrive before the final transcript. Drop its pending
+     * gear tap as well as an already visible sheet. Protect key recording. */
+    if ((s_sh.open && !s_sh.agent_opened) || ces_key_record_active()) return;
+    ces_cursor_cancel();
+    ces_settings_close();
+}
+
+static void preview_volume(int volume)
+{
+    ces_settings_set_volume(volume);
+    if (volume == s_sh.volume_target) s_sh.volume_pending = false;
+}
+
+void ces_settings_agent_volume(int volume)
+{
+    if (!s_sh.slider) return;
+    if (!ces_ui_can_navigate() || ces_todo_editing() || ces_oven_editing() || ces_weather_picking() ||
+        ces_settings_reduce_motion()) {
+        ces_settings_set_volume(volume);
+        return;
+    }
+    ces_attract_activity();
+    bool temporary = !ces_settings_agent_busy();
+    if (temporary) {
+        ces_cursor_tap(s_sh.gear, reveal_sheet, 1);
+    } else if (s_sh.open) {
+        lv_obj_scroll_to_view(s_sh.slider, LV_ANIM_OFF);
+    }
+    s_sh.volume_pending = true;
+    s_sh.volume_target = volume;
+    ces_cursor_drag(s_sh.slider, preview_volume, volume);
+    if (temporary) ces_cursor_tap(s_sh.close, reveal_sheet, 0);
+}
+
+void ces_settings_agent_cancel(void)
+{
+    s_sh.requested = s_sh.open;
+    if (s_sh.volume_pending && !lv_slider_is_dragged(s_sh.slider))
+        ces_settings_set_volume(s_sh.volume_target);
+    s_sh.volume_pending = false;
 }

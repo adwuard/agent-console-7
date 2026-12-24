@@ -239,8 +239,8 @@ static void orb_draw_cb(lv_event_t *e)
 
     /* Hue drifts continuously; per-element offsets give an iridescent blend. */
     /* lv_color_hsv_to_rgb() takes s/v as percent (0..100), not 0..255. */
-    accent  = lv_color_hsv_to_rgb(hue, 55, 84);
-    accent2 = lv_color_hsv_to_rgb((uint16_t)((hue + 26) % 360), 55, 84);
+    accent  = lv_color_mix(CES_C(CES_COLOR_ACCENT), lv_color_hsv_to_rgb(hue, 55, 84), 208);
+    accent2 = lv_color_mix(CES_C(CES_COLOR_ORB_IDLE), lv_color_hsv_to_rgb((hue + 26) % 360, 55, 84), 195);
 
     if (!o->ready) {
         sprites_build();
@@ -306,6 +306,7 @@ static void orb_timer_cb(lv_timer_t *timer)
         dt = 0.1f;
     }
     o->last_ms = now;
+    if (!lv_obj_is_visible(obj)) return;
     o->t += dt;
     o->hue += dt * (10.0f + 30.0f * o->level);
     if (o->hue >= 360.0f) {

@@ -332,6 +332,7 @@ lv_obj_t *ces_typewriter_create(lv_obj_t *parent)
     lv_obj_set_style_radius(w->box, 0, 0);
 
     w->label = lv_label_create(w->box);
+    lv_obj_set_style_bg_opa(w->label, LV_OPA_TRANSP, 0);
     lv_label_set_long_mode(w->label, LV_LABEL_LONG_WRAP);
     lv_label_set_text(w->label, "");
     lv_obj_set_width(w->label, lv_pct(100));

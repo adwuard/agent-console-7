@@ -15,6 +15,7 @@
 #include "ces_mode.h"
 #include "ces_ui.h"
 #include "ces_voice.h"
+#include "ces_mcp.h"
 
 #if defined(ENABLE_WIFI) && (ENABLE_WIFI == 1)
 #include "tkl_wifi.h"
@@ -164,6 +165,16 @@ OPERATE_RET app_chat_bot_init(void)
         .evt_cb       = __ai_chat_handle_event,
     };
     TUYA_CALL_ERR_RETURN(ces_ui_register());
+
+#if defined(ENABLE_COMP_AI_MCP) && (ENABLE_COMP_AI_MCP == 1)
+    /* Register the MQTT listeners even on kiosks without an ALSA capture device.
+     * The SDK initializes the agent in its higher-priority MQTT callback. */
+    TUYA_CALL_ERR_LOG(ai_mcp_init());
+    if (rt == OPRT_OK) {
+        TUYA_CALL_ERR_LOG(ces_mcp_init());
+    }
+#endif
+
     TUYA_CALL_ERR_RETURN(ai_chat_init(&ai_chat_cfg));
     /* ai_chat_init() restores the SDK's own saved mode; the UI preference wins. */
     ces_talk_mode_apply();
@@ -177,10 +188,6 @@ OPERATE_RET app_chat_bot_init(void)
 
 #if defined(ENABLE_COMP_AI_VIDEO) && (ENABLE_COMP_AI_VIDEO == 1)
     TUYA_CALL_ERR_LOG(ai_video_init());
-#endif
-
-#if defined(ENABLE_COMP_AI_MCP) && (ENABLE_COMP_AI_MCP == 1)
-    TUYA_CALL_ERR_RETURN(ai_mcp_init());
 #endif
 
 #if defined(ENABLE_COMP_AI_PICTURE) && (ENABLE_COMP_AI_PICTURE == 1)

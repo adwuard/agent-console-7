@@ -69,7 +69,6 @@ extern const CES_FONTS_T *const ces_fonts;
 #define CES_PTT_D    72
 #define CES_PTT_STRIP_X 612
 
-#define CES_STATUS_Y 396
 #define CES_USER_Y   432
 #define CES_REPLY_X  96
 #define CES_REPLY_Y  476

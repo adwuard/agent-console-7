@@ -1,0 +1,4 @@
+# LVGL pixel planes and frame albums must survive checkout byte for byte.
+*.rgb565 binary
+*.rgb565a8 binary
+*.frames binary

@@ -1,0 +1,7 @@
+set(art_source "#include \"lvgl.h\"")
+foreach(mood fly ready bonk drag grin wink)
+    ces_image(duck_${mood} 84 84 RGB565A8)
+endforeach()
+ces_image(duck_mallet 70 48 RGB565A8)
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/ces_cursor_art.c" CONTENT "${art_source}\n" @ONLY)
+unset(art_source)

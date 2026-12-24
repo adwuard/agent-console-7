@@ -17,18 +17,24 @@
 #include "tuya_config.h"
 
 #include "ces_attract.h"
+#include "ces_cursor.h"
 #include "ces_bright.h"
 #include "ces_i18n.h"
 #include "ces_input.h"
 #include "ces_orb.h"
+#include "ces_pet.h"
+#include "ces_speech.h"
 #include "ces_pages.h"
 #include "ces_settings.h"
 #include "ces_text.h"
 #include "ces_theme.h"
 #include "ces_wave.h"
 #include "ces_voice.h"
+#include "ces_oven.h"
+#include "ces_todo.h"
 #include "ces_wifi.h"
 #include "ces_wifi_icon.h"
+#include "ces_weather.h"
 
 #ifndef LVGL_PC_SIMULATOR
 #include "ai_chat_main.h"
@@ -61,7 +67,6 @@
 ***********************************************************/
 typedef struct {
     lv_obj_t       *title;
-    lv_obj_t       *net;
     lv_obj_t       *wifi;
     lv_obj_t       *gear;
     lv_obj_t       *status;
@@ -150,8 +155,8 @@ static void view_refresh(void)
 
     if (!s_v.online) {
         st = CES_ORB_IDLE;
-        status = ces_str(s_v.pairing ? CES_STR_NET_PAIRING : CES_STR_STATUS_OFFLINE);
-        hint   = "";
+        status = ces_str(CES_STR_NET_OFFLINE);
+        hint   = ces_str(s_v.pairing ? CES_STR_NET_PAIRING : CES_STR_STATUS_OFFLINE);
     } else {
         switch (s_v.state) {
         case CES_ORB_LISTEN:
@@ -200,47 +205,10 @@ static void view_refresh(void)
     lv_obj_set_width(s_v.hint, st == CES_ORB_LISTEN ? CES_PTT_STRIP_X - 12 : CES_SCREEN_W);
     lv_label_set_text(s_v.hint, hint);
     lv_obj_set_style_text_opa(s_v.hint, (hint[0] == '\0') ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
-    if (s_v.online) {
-        lv_label_set_text(s_v.net, ces_str(CES_STR_NET_ONLINE));
-        lv_obj_set_style_text_color(s_v.net, CES_C(CES_COLOR_INK_SOFT), 0);
-    } else {
-        lv_label_set_text(s_v.net, ces_str(s_v.pairing ? CES_STR_NET_PAIRING : CES_STR_NET_OFFLINE));
-        lv_obj_set_style_text_color(s_v.net, CES_C(CES_COLOR_ACCENT_DEEP), 0);
-    }
+    lv_obj_set_style_text_color(s_v.status, CES_C(s_v.online ? CES_COLOR_INK_SOFT : CES_COLOR_ACCENT_DEEP), 0);
 
     ces_wifi_icon_set_state(s_v.wifi, s_v.online ? CES_WIFI_ICON_CONNECT
                                                   : (s_v.pairing ? CES_WIFI_ICON_PENDING : CES_WIFI_ICON_OFF));
-}
-
-/* Draws a terracotta spark: eight short rays around an empty centre. */
-static void brand_draw_cb(lv_event_t *e)
-{
-    lv_obj_t          *obj   = lv_event_get_target(e);
-    lv_layer_t        *layer = lv_event_get_layer(e);
-    lv_area_t          a;
-    int32_t            cx, cy, i;
-    lv_draw_line_dsc_t d;
-
-    lv_obj_get_coords(obj, &a);
-    cx = (a.x1 + a.x2) / 2;
-    cy = (a.y1 + a.y2) / 2;
-
-    lv_draw_line_dsc_init(&d);
-    d.color       = CES_C(CES_COLOR_ACCENT);
-    d.width       = 3;
-    d.opa         = LV_OPA_COVER;
-    d.round_start = 1;
-    d.round_end   = 1;
-    for (i = 0; i < 8; i++) {
-        float ang = (float)i * 0.39269908f;
-        float c   = cosf(ang);
-        float s   = sinf(ang);
-        d.p1.x    = (int32_t)(cx + c * 6.0f);
-        d.p1.y    = (int32_t)(cy + s * 6.0f);
-        d.p2.x    = (int32_t)(cx + c * 12.0f);
-        d.p2.y    = (int32_t)(cy + s * 12.0f);
-        lv_draw_line(layer, &d);
-    }
 }
 
 /* Settings gear: a ring with eight teeth. */
@@ -327,7 +295,7 @@ static void view_show_greeting(void)
     ces_typewriter_reset(s_v.tw);
     ces_typewriter_set_caret(s_v.tw, false);
     tw_ai_prefix();
-    ces_typewriter_push(s_v.tw, ces_str(CES_STR_GREETING));
+    ces_typewriter_push(s_v.tw, ces_str(ces_pet_enabled() ? CES_STR_PET_GREETING : CES_STR_GREETING));
     ces_typewriter_flush(s_v.tw);
 }
 
@@ -400,34 +368,22 @@ static void ptt_release_cb(lv_event_t *e)
 
 static void view_build(void)
 {
-    lv_obj_t *mark;
     lv_obj_t *ptt;
 
     ces_theme_init();
 
-    mark = lv_obj_create(lv_screen_active());
-    lv_obj_remove_flag(mark, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(mark, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_size(mark, 28, 28);
-    lv_obj_set_pos(mark, CES_PAD_X, 30);
-    lv_obj_set_style_bg_opa(mark, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(mark, 0, 0);
-    lv_obj_set_style_pad_all(mark, 0, 0);
-    lv_obj_set_style_radius(mark, 0, 0);
-    lv_obj_add_event_cb(mark, brand_draw_cb, LV_EVENT_DRAW_MAIN, NULL);
-
     s_v.title = lv_label_create(lv_screen_active());
     lv_label_set_text(s_v.title, ces_str(CES_STR_AGENT_NAME));
-    lv_obj_set_pos(s_v.title, CES_PAD_X + 44, 26);
+    lv_obj_set_pos(s_v.title, 32, 22);
     lv_obj_set_style_text_font(s_v.title, ces_fonts->serif_30, 0);
-    lv_obj_set_style_text_color(s_v.title, CES_C(CES_COLOR_INK), 0);
+    ces_bind_text(s_v.title, CES_COLOR_INK, 0);
 
     s_v.gear = lv_button_create(lv_screen_active());
     lv_obj_remove_flag(s_v.gear, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(s_v.gear, 44, 44);
-    lv_obj_set_pos(s_v.gear, CES_SCREEN_W - CES_PAD_X - 44, 22);
+    lv_obj_set_size(s_v.gear, 64, 64);
+    lv_obj_set_pos(s_v.gear, 948, 10);
     lv_obj_set_style_bg_opa(s_v.gear, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(s_v.gear, CES_C(CES_COLOR_SURFACE), LV_PART_MAIN | LV_STATE_PRESSED);
+    ces_bind_bg(s_v.gear, CES_COLOR_SURFACE, LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(s_v.gear, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_set_style_shadow_width(s_v.gear, 0, LV_PART_MAIN);
     lv_obj_set_style_border_width(s_v.gear, 0, LV_PART_MAIN);
@@ -435,46 +391,49 @@ static void view_build(void)
     lv_obj_add_event_cb(s_v.gear, gear_draw_cb, LV_EVENT_DRAW_MAIN, NULL);
     lv_obj_add_event_cb(s_v.gear, gear_cb, LV_EVENT_CLICKED, NULL);
 
-    s_v.net = lv_label_create(lv_screen_active());
-    lv_label_set_text(s_v.net, ces_str(CES_STR_NET_OFFLINE));
-    lv_obj_set_pos(s_v.net, CES_SCREEN_W - CES_PAD_X - 44 - 16 - 30 - 10 - 200, 34);
-    lv_obj_set_width(s_v.net, 200);
-    lv_obj_set_style_text_align(s_v.net, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_style_text_font(s_v.net, ces_fonts->sans_16, 0);
-    lv_obj_set_style_text_color(s_v.net, CES_C(CES_COLOR_INK_SOFT), 0);
-
-    s_v.wifi = ces_wifi_icon_create(lv_screen_active());
-    lv_obj_set_pos(s_v.wifi, CES_SCREEN_W - CES_PAD_X - 44 - 16 - 30, 31);
-
-    ces_wave_init(lv_screen_active());
-    s_v.orb = ces_orb_create(lv_screen_active());
-
+    /* Keep the status alongside Wi-Fi, outside both animated scenes. */
     s_v.status = lv_label_create(lv_screen_active());
-    lv_label_set_text(s_v.status, "");
-    lv_obj_set_pos(s_v.status, 0, CES_STATUS_Y);
-    lv_obj_set_width(s_v.status, CES_SCREEN_W);
-    lv_obj_set_style_text_align(s_v.status, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(s_v.status, ces_fonts->sans_20, 0);
+    lv_obj_set_style_bg_opa(s_v.status, LV_OPA_TRANSP, 0);
+    lv_label_set_text(s_v.status, ces_str(CES_STR_NET_OFFLINE));
+    lv_obj_set_pos(s_v.status, 802, 32);
+    lv_obj_set_width(s_v.status, 104);
+    lv_label_set_long_mode(s_v.status, LV_LABEL_LONG_DOT);
+    lv_obj_set_height(s_v.status, 26);
+    lv_obj_set_style_text_align(s_v.status, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_style_text_font(s_v.status, ces_fonts->sans_16, 0);
     lv_obj_set_style_text_color(s_v.status, CES_C(CES_COLOR_INK_SOFT), 0);
 
+    s_v.wifi = ces_wifi_icon_create(lv_screen_active());
+    lv_obj_set_pos(s_v.wifi, 914, 29);
+
+    lv_obj_t *orb_scene = lv_obj_create(lv_screen_active());
+    lv_obj_remove_style_all(orb_scene);
+    lv_obj_remove_flag(orb_scene, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(orb_scene, CES_SCREEN_W, CES_SCREEN_H);
+    ces_wave_init(orb_scene);
+    s_v.orb = ces_orb_create(orb_scene);
+    ces_pet_create(lv_screen_active(), orb_scene);
+
     s_v.user = lv_label_create(lv_screen_active());
+    lv_obj_set_style_bg_opa(s_v.user, LV_OPA_TRANSP, 0);
     lv_label_set_text(s_v.user, "");
     lv_label_set_long_mode(s_v.user, LV_LABEL_LONG_DOT);
     lv_obj_set_pos(s_v.user, CES_PAD_X, CES_USER_Y);
     lv_obj_set_size(s_v.user, CES_SCREEN_W - 2 * CES_PAD_X, 28);
     lv_obj_set_style_text_font(s_v.user, ces_fonts->sans_20, 0);
-    lv_obj_set_style_text_color(s_v.user, CES_C(CES_COLOR_INK_SOFT), 0);
+    ces_bind_text(s_v.user, CES_COLOR_INK_SOFT, 0);
     lv_obj_set_style_text_align(s_v.user, LV_TEXT_ALIGN_CENTER, 0);
 
     s_v.tw = ces_typewriter_create(lv_screen_active());
 
     s_v.hint = lv_label_create(lv_screen_active());
+    lv_obj_set_style_bg_opa(s_v.hint, LV_OPA_TRANSP, 0);
     lv_label_set_text(s_v.hint, "");
     lv_obj_set_pos(s_v.hint, 0, CES_HINT_Y);
     lv_obj_set_width(s_v.hint, CES_SCREEN_W);
     lv_obj_set_style_text_align(s_v.hint, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(s_v.hint, ces_fonts->sans_16, 0);
-    lv_obj_set_style_text_color(s_v.hint, CES_C(CES_COLOR_INK_FAINT), 0);
+    ces_bind_text(s_v.hint, CES_COLOR_INK_FAINT, 0);
 
     ces_pages_init(lv_screen_active());
 
@@ -487,16 +446,16 @@ static void view_build(void)
 
     s_v.toast = lv_label_create(lv_screen_active());
     lv_label_set_text(s_v.toast, "");
-    lv_obj_set_pos(s_v.toast, (CES_SCREEN_W - 520) / 2, 34);
+    lv_obj_set_pos(s_v.toast, (CES_SCREEN_W - 520) / 2, 62);
     lv_obj_set_width(s_v.toast, 520);
     lv_obj_set_style_text_align(s_v.toast, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(s_v.toast, ces_fonts->sans_16, 0);
-    lv_obj_set_style_text_color(s_v.toast, CES_C(CES_COLOR_ACCENT_DEEP), 0);
+    ces_bind_text(s_v.toast, CES_COLOR_ACCENT_DEEP, 0);
     lv_obj_add_flag(s_v.toast, LV_OBJ_FLAG_HIDDEN);
     s_v.toast_timer = lv_timer_create(toast_timer_cb, CES_TOAST_MS, NULL);
     lv_timer_pause(s_v.toast_timer);
 
-    ces_settings_create(lv_screen_active());
+    ces_settings_create(lv_screen_active(), s_v.gear);
 
     s_v.greeting = true;
     s_ui_built = true;
@@ -509,7 +468,6 @@ static void level_timer_cb(lv_timer_t *timer)
 {
     float level = 0.0f;
 
-    (void)timer;
     if (s_v.state == CES_ORB_SPEAK) {
         level = s_spk_level;
     } else if (s_v.state == CES_ORB_LISTEN) {
@@ -523,8 +481,14 @@ static void level_timer_cb(lv_timer_t *timer)
     }
     bool listening = s_ptt_held || s_v.state == CES_ORB_LISTEN;
     bool chat = ces_pages_active() == CES_PAGE_CHAT;
-    bool allow_overlay = ces_ui_can_navigate() && !ces_settings_is_open();
+    bool allow_overlay = ces_ui_can_navigate() && !ces_settings_is_open() && !ces_cursor_busy() &&
+                         !ces_todo_editing() && !ces_oven_editing();
     ces_voice_tick(listening, s_v.state == CES_ORB_SPEAK, chat, allow_overlay);
+    bool pet_visible = chat && !ces_attract_visible() && !ces_settings_is_open() && ces_ui_can_navigate();
+    bool talking = pet_visible && ces_pet_enabled() && !listening && s_v.state == CES_ORB_SPEAK;
+    lv_timer_set_period(timer, talking ? 20 : CES_LEVEL_MS);
+    float energy = talking ? ces_speech_energy(lv_tick_get()) : level;
+    ces_pet_tick(pet_visible, listening ? CES_ORB_LISTEN : s_v.state, energy);
     ces_orb_set_level(level);
     ces_wave_set_level(level);
 }
@@ -538,16 +502,19 @@ static OPERATE_RET tap_open(PLAYER_CONSUMER_HANDLE *handle)
 
 static OPERATE_RET tap_close(PLAYER_CONSUMER_HANDLE handle)
 {
+    ces_speech_reset();
     return g_consumer_speaker.close(handle);
 }
 
 static OPERATE_RET tap_start(PLAYER_CONSUMER_HANDLE handle)
 {
+    ces_speech_reset();
     return g_consumer_speaker.start(handle);
 }
 
 static OPERATE_RET tap_stop(PLAYER_CONSUMER_HANDLE handle)
 {
+    ces_speech_reset();
     return g_consumer_speaker.stop(handle);
 }
 
@@ -558,23 +525,11 @@ static OPERATE_RET tap_set_volume(PLAYER_CONSUMER_HANDLE handle, uint32_t volume
 
 static OPERATE_RET tap_write(PLAYER_CONSUMER_HANDLE handle, const void *buf, uint32_t len)
 {
-    const int16_t *pcm = (const int16_t *)buf;
-    uint32_t       n   = len / 2;
-    int32_t        peak = 0;
-    uint32_t       i;
-
-    for (i = 0; i < n; i++) {
-        int32_t v = pcm[i];
-
-        if (v < 0) {
-            v = -v;
-        }
-        if (v > peak) {
-            peak = v;
-        }
-    }
-    ces_ui_push_speaker_level((uint32_t)peak);
-    return g_consumer_speaker.write(handle, buf, len);
+    uint32_t peak = ces_speech_pcm(buf, len / sizeof(int16_t), lv_tick_get());
+    ces_ui_push_speaker_level(peak);
+    OPERATE_RET result = g_consumer_speaker.write(handle, buf, len);
+    if (result != OPRT_OK) ces_speech_reset();
+    return result;
 }
 
 static const AI_PLAYER_CONSUMER_T s_tap_consumer = {
@@ -635,7 +590,11 @@ static OPERATE_RET ui_disp_init(void)
 
 static void ui_disp_emotion(char *emotion)
 {
-    (void)emotion;
+    /* Both streaming NLG tags and the emotion skill arrive here as
+     * SDK names. Consume the value under the UI lock before it is freed. */
+    ces_lock();
+    if (s_ui_built) ces_pet_emotion(emotion);
+    ces_unlock();
 }
 
 static void ui_disp_ai_mode_state(char *string)
@@ -685,8 +644,13 @@ static void chat_disp_close(void)
 static void chat_disp_user_msg(char *string)
 {
     ces_lock();
+    if (!s_ui_built || !string) {
+        ces_unlock();
+        return;
+    }
     ces_text_clean(s_v.user_text, sizeof(s_v.user_text), string);
     lv_label_set_text_fmt(s_v.user, "%s: %s", ces_str(CES_STR_YOU), s_v.user_text);
+    ces_pages_focus_text(string);
     ces_voice_begin_input();
     s_v.greeting = false;
     ces_typewriter_reset(s_v.tw);
@@ -766,6 +730,10 @@ OPERATE_RET ces_ui_register(void)
 {
     OPERATE_RET rt;
 
+#ifdef CES_SDL_DISPLAY
+    /* On Pi Zero, probing accelerated framebuffers can exceed the board's 5 s display timeout. */
+    setenv("SDL_FRAMEBUFFER_ACCELERATION", "0", 0);
+#endif
     ces_i18n_init();
     ces_wifi_init();
 
@@ -779,9 +747,11 @@ OPERATE_RET ces_ui_register(void)
 void ces_ui_set_online(bool online)
 {
     ces_lock();
+    bool connected = online && !s_v.online;
     s_v.online = online;
     view_refresh();
     ces_unlock();
+    if (connected) ces_weather_connected();
 }
 
 bool ces_ui_is_online(void)
@@ -919,7 +889,7 @@ static lv_obj_t *ovl_label_create(lv_obj_t *parent, const lv_font_t *font, uint3
 
     lv_label_set_text(lab, "");
     lv_obj_set_style_text_font(lab, font, 0);
-    lv_obj_set_style_text_color(lab, CES_C(color), 0);
+    ces_bind_text(lab, color, 0);
     return lab;
 }
 
@@ -933,7 +903,7 @@ static void qr_overlay_build(void)
     lv_obj_remove_flag(s_qr_overlay, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(s_qr_overlay, lv_pct(100), lv_pct(100));
     lv_obj_set_pos(s_qr_overlay, 0, 0);
-    lv_obj_set_style_bg_color(s_qr_overlay, CES_C(CES_COLOR_INK), 0);
+    lv_obj_set_style_bg_color(s_qr_overlay, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(s_qr_overlay, LV_OPA_60, 0);
     lv_obj_set_style_border_width(s_qr_overlay, 0, 0);
     lv_obj_set_style_pad_all(s_qr_overlay, 0, 0);
@@ -946,10 +916,10 @@ static void qr_overlay_build(void)
     lv_obj_remove_flag(card, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_size(card, 420, card_h);
     lv_obj_center(card);
-    lv_obj_set_style_bg_color(card, CES_C(CES_COLOR_BG), 0);
+    ces_bind_bg(card, CES_COLOR_BG, 0);
     lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(card, 1, 0);
-    lv_obj_set_style_border_color(card, CES_C(CES_COLOR_LINE), 0);
+    ces_bind_border(card, CES_COLOR_LINE, 0);
     lv_obj_set_style_radius(card, 20, 0);
     lv_obj_set_style_pad_all(card, 0, 0);
 
@@ -1152,7 +1122,7 @@ static void wifi_row_create(lv_obj_t *parent, int y, const CES_WIFI_AP_T *ap, in
     lv_obj_set_size(row, 560, 48);
     lv_obj_set_pos(row, 0, y);
     lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(row, CES_C(CES_COLOR_SURFACE), LV_PART_MAIN | LV_STATE_PRESSED);
+    ces_bind_bg(row, CES_COLOR_SURFACE, LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_set_style_shadow_width(row, 0, LV_PART_MAIN);
     lv_obj_set_style_border_width(row, 0, LV_PART_MAIN);
@@ -1313,10 +1283,10 @@ static lv_obj_t *wifi_action_create(lv_obj_t *parent, lv_event_cb_t cb, const ch
     lv_obj_set_size(btn, w, 38);
     lv_obj_set_pos(btn, x, y);
     lv_obj_set_style_bg_opa(btn, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(btn, CES_C(CES_COLOR_LINE), LV_PART_MAIN | LV_STATE_PRESSED);
+    ces_bind_bg(btn, CES_COLOR_LINE, LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_set_style_border_width(btn, 1, LV_PART_MAIN);
-    lv_obj_set_style_border_color(btn, CES_C(CES_COLOR_LINE), LV_PART_MAIN);
+    ces_bind_border(btn, CES_COLOR_LINE, LV_PART_MAIN);
     lv_obj_set_style_radius(btn, 12, LV_PART_MAIN);
     lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
     lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, NULL);
@@ -1337,7 +1307,7 @@ static void wifi_build(void)
     lv_obj_remove_flag(s_wf.overlay, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(s_wf.overlay, lv_pct(100), lv_pct(100));
     lv_obj_set_pos(s_wf.overlay, 0, 0);
-    lv_obj_set_style_bg_color(s_wf.overlay, CES_C(CES_COLOR_INK), 0);
+    lv_obj_set_style_bg_color(s_wf.overlay, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(s_wf.overlay, LV_OPA_60, 0);
     lv_obj_set_style_border_width(s_wf.overlay, 0, 0);
     lv_obj_set_style_pad_all(s_wf.overlay, 0, 0);
@@ -1348,10 +1318,10 @@ static void wifi_build(void)
     lv_obj_remove_flag(s_wf.card, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(s_wf.card, 640, 440);
     lv_obj_center(s_wf.card);
-    lv_obj_set_style_bg_color(s_wf.card, CES_C(CES_COLOR_BG), 0);
+    ces_bind_bg(s_wf.card, CES_COLOR_BG, 0);
     lv_obj_set_style_bg_opa(s_wf.card, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s_wf.card, 1, 0);
-    lv_obj_set_style_border_color(s_wf.card, CES_C(CES_COLOR_LINE), 0);
+    ces_bind_border(s_wf.card, CES_COLOR_LINE, 0);
     lv_obj_set_style_radius(s_wf.card, 20, 0);
     lv_obj_set_style_pad_all(s_wf.card, 0, 0);
 
@@ -1381,10 +1351,10 @@ static void wifi_build(void)
     lv_obj_remove_flag(s_wf.pw_card, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(s_wf.pw_card, 640, 520);
     lv_obj_center(s_wf.pw_card);
-    lv_obj_set_style_bg_color(s_wf.pw_card, CES_C(CES_COLOR_BG), 0);
+    ces_bind_bg(s_wf.pw_card, CES_COLOR_BG, 0);
     lv_obj_set_style_bg_opa(s_wf.pw_card, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s_wf.pw_card, 1, 0);
-    lv_obj_set_style_border_color(s_wf.pw_card, CES_C(CES_COLOR_LINE), 0);
+    ces_bind_border(s_wf.pw_card, CES_COLOR_LINE, 0);
     lv_obj_set_style_radius(s_wf.pw_card, 20, 0);
     lv_obj_set_style_pad_all(s_wf.pw_card, 0, 0);
 
@@ -1405,13 +1375,13 @@ static void wifi_build(void)
     lv_textarea_set_password_mode(s_wf.pw_ta, true);
     lv_textarea_set_max_length(s_wf.pw_ta, 63);
     lv_textarea_set_placeholder_text(s_wf.pw_ta, ces_str(CES_STR_WIFI_PASSWORD));
-    lv_obj_set_style_bg_color(s_wf.pw_ta, CES_C(CES_COLOR_BG), 0);
+    ces_bind_bg(s_wf.pw_ta, CES_COLOR_BG, 0);
     lv_obj_set_style_bg_opa(s_wf.pw_ta, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s_wf.pw_ta, 1, 0);
-    lv_obj_set_style_border_color(s_wf.pw_ta, CES_C(CES_COLOR_LINE), 0);
+    ces_bind_border(s_wf.pw_ta, CES_COLOR_LINE, 0);
     lv_obj_set_style_radius(s_wf.pw_ta, 10, 0);
     lv_obj_set_style_text_font(s_wf.pw_ta, ces_fonts->sans_20, 0);
-    lv_obj_set_style_text_color(s_wf.pw_ta, CES_C(CES_COLOR_INK), 0);
+    ces_bind_text(s_wf.pw_ta, CES_COLOR_INK, 0);
     lv_obj_set_style_pad_left(s_wf.pw_ta, 12, 0);
     lv_obj_set_style_pad_right(s_wf.pw_ta, 12, 0);
 
@@ -1552,6 +1522,19 @@ void ces_ui_attach_player(void)
 #endif
 }
 
+/* Settings callbacks already hold the LVGL lock. Refresh state-dependent colours. */
+void ces_ui_on_theme_changed(void)
+{
+    ces_pages_refresh();
+    ces_pet_refresh();
+    view_refresh();
+}
+
+void ces_ui_on_avatar_changed(void)
+{
+    if (s_ui_built && s_v.greeting) view_show_greeting();
+}
+
 void ces_ui_on_language_changed(void)
 {
     ces_lock();
@@ -1561,6 +1544,7 @@ void ces_ui_on_language_changed(void)
     }
     lv_label_set_text(s_v.title, ces_str(CES_STR_AGENT_NAME));
     ces_pages_refresh();
+    ces_pet_refresh();
     if (s_v.greeting) {
         view_show_greeting();
     } else {

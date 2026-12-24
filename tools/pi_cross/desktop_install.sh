@@ -17,6 +17,12 @@ DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || true)"
 DESKTOP_FILE="$DESKTOP_DIR/Tuya AI Agent.desktop"
 
 mkdir -p "$ICON_DIR" "$DESKTOP_DIR" "$APP_DIR"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+for config in ces_runtime.sh ces-alsa.conf; do
+    if [ -r "$HERE/$config" ] && [ "$HERE" != "$(cd "$APP_DIR" && pwd)" ]; then
+        cp "$HERE/$config" "$APP_DIR/"
+    fi
+done
 if [ -n "$ICON_SRC" ] && [ -f "$ICON_SRC" ]; then
     cp "$ICON_SRC" "$ICON"
 fi
@@ -25,6 +31,7 @@ cat > "$RUNNER" <<EOF
 #!/bin/sh
 # Double-click launcher: restarts the demo app and keeps a log next to the binary.
 cd "$APP_DIR" || exit 1
+if [ -r ./ces_runtime.sh ]; then . ./ces_runtime.sh; fi
 pkill -f 'app_QIO_0.1.0[.]bin' 2>/dev/null
 sleep 0.5
 setsid nohup ./"$BIN" > ces_run.log 2>&1 < /dev/null &

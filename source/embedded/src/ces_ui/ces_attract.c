@@ -1,125 +1,61 @@
 /**
  * @file ces_attract.c
- * @brief Attract-mode marketing screen: a mostly static pitch page with slow,
- *        high-quality motion. A tap anywhere, or the AI leaving idle, dismisses it.
- *
- * The live orb is a singleton widget, so instead of creating a second one the
- * screen borrows it for the stage and hands it back on dismissal.
+ * @brief TuyaOpen kiosk screen. Tap an agent to open it, or tap anywhere to dismiss.
  */
 #include "ces_attract.h"
-
-#include <stdbool.h>
-
+#include "ces_cursor.h"
+#include "ces_attract_stage.h"
 #include "ces_bright.h"
-#include "ces_logos.h"
+#include "ces_mode.h"
+#include "ces_pages.h"
+#include "ces_oven.h"
+#include "ces_settings.h"
 #include "ces_theme.h"
+#include "ces_todo.h"
 #include "tal_api.h"
 
 #ifndef LVGL_PC_SIMULATOR
 #include "ai_manage_mode.h"
 #endif
 
-/***********************************************************
-************************macro define************************
-***********************************************************/
 #define ATTRACT_TICK_MS 200
 #define ATTRACT_IDLE_DEF_SEC 30
 #define ATTRACT_IDLE_MIN_SEC 15
 #define ATTRACT_IDLE_MAX_SEC 60
-
 #define KV_ATTRACT_SEC "ces_attract_s"
 
-#define AX 792 /* stage centre on the right half */
-#define AY 268
-#define TX 88 /* text column left edge */
+#define TX 56
+#define ROW_W 364
+#define ORANGE 0xFF652C
+#define WHITE 0xFFFFFF
 
-/***********************************************************
-***********************variable define**********************
-***********************************************************/
+extern const lv_image_dsc_t ces_art_logos;
+extern const lv_image_dsc_t ces_art_title;
+extern const lv_image_dsc_t ces_art_tagline;
+
 static lv_obj_t *s_overlay;
 static lv_obj_t *s_orb;
-static lv_obj_t *s_orbit_a;
-static lv_obj_t *s_orbit_b;
-static lv_obj_t *s_bar;
-static lv_obj_t *s_cta;
-static lv_obj_t *s_intro[9];
-static uint16_t s_intro_n;
-
-static int32_t  s_home_x;
-static int32_t  s_home_y;
-static int32_t  s_home_idx;
+static lv_obj_t *s_hint;
 static bool     s_vis;
 static bool     s_first;
 static uint32_t s_last_active;
 static int      s_idle_sec = ATTRACT_IDLE_DEF_SEC;
 static bool     s_cfg_loaded;
 
-static const char *const s_agents[3] = {
-    "Personal Agent",
-    "Todo Agent",
-    "Smart Oven Agent",
+static const char *const s_agents[CES_PAGE_MAX] = {
+    [CES_PAGE_CHAT] = "Personal Agent",
+    [CES_PAGE_TODO] = "Todo Agent",
+    [CES_PAGE_OVEN] = "Smart Oven Agent",
+    [CES_PAGE_WEATHER] = "Weather Agent",
 };
 
-/***********************************************************
-***********************function define**********************
-***********************************************************/
-static void anim_opa_cb(void *var, int32_t v)
-{
-    lv_obj_set_style_opa((lv_obj_t *)var, (lv_opa_t)v, 0);
-}
-
-static void anim_dy_cb(void *var, int32_t v)
-{
-    lv_obj_set_style_translate_y((lv_obj_t *)var, v, 0);
-}
-
-static void anim_w_cb(void *var, int32_t v)
-{
-    lv_obj_set_width((lv_obj_t *)var, v);
-}
-
-static void anim_border_opa_cb(void *var, int32_t v)
-{
-    lv_obj_set_style_border_opa((lv_obj_t *)var, (lv_opa_t)v, 0);
-}
-
-static void anim_rot_cb(void *var, int32_t v)
-{
-    lv_obj_set_style_transform_rotation((lv_obj_t *)var, v, 0);
-}
-
-static lv_obj_t *deco(lv_obj_t *parent)
+static lv_obj_t *box(lv_obj_t *parent, int x, int y, int w, int h)
 {
     lv_obj_t *o = lv_obj_create(parent);
-    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(o, 0, 0);
-    lv_obj_set_style_pad_all(o, 0, 0);
-    lv_obj_set_style_radius(o, 0, 0);
-    return o;
-}
-
-static lv_obj_t *dot(lv_obj_t *parent, int32_t d, uint32_t color, lv_opa_t opa, int32_t x, int32_t y)
-{
-    lv_obj_t *o = deco(parent);
-    lv_obj_set_size(o, d, d);
+    lv_obj_remove_style_all(o);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(o, w, h);
     lv_obj_set_pos(o, x, y);
-    lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(o, CES_C(color), 0);
-    lv_obj_set_style_bg_opa(o, opa, 0);
-    return o;
-}
-
-static lv_obj_t *ring(lv_obj_t *parent, int32_t d, uint32_t color, lv_opa_t opa)
-{
-    lv_obj_t *o = deco(parent);
-    lv_obj_set_size(o, d, d);
-    lv_obj_set_pos(o, AX - d / 2, AY - d / 2);
-    lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_border_width(o, 1, 0);
-    lv_obj_set_style_border_color(o, CES_C(color), 0);
-    lv_obj_set_style_border_opa(o, opa, 0);
     return o;
 }
 
@@ -132,334 +68,192 @@ static lv_obj_t *mk_label(lv_obj_t *parent, const lv_font_t *font, uint32_t colo
     return l;
 }
 
-static void intro_add(lv_obj_t *o)
+static void artwork(const lv_image_dsc_t *src, int x, int y)
 {
-    if (s_intro_n < (sizeof(s_intro) / sizeof(s_intro[0]))) {
-        s_intro[s_intro_n++] = o;
-    }
+    lv_obj_t *img = lv_image_create(s_overlay);
+    lv_image_set_src(img, src);
+    lv_obj_set_pos(img, x, y);
 }
 
-static void slide_in(lv_obj_t *o, uint32_t delay)
-{
-    lv_anim_t a;
-
-    lv_anim_delete(o, anim_opa_cb);
-    lv_anim_delete(o, anim_dy_cb);
-
-    lv_obj_set_style_opa(o, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_translate_y(o, 16, 0);
-
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, o);
-    lv_anim_set_delay(&a, delay);
-    lv_anim_set_duration(&a, 480);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_set_exec_cb(&a, anim_opa_cb);
-    lv_anim_set_values(&a, LV_OPA_TRANSP, LV_OPA_COVER);
-    lv_anim_start(&a);
-
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, o);
-    lv_anim_set_delay(&a, delay);
-    lv_anim_set_duration(&a, 480);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_set_exec_cb(&a, anim_dy_cb);
-    lv_anim_set_values(&a, 16, 0);
-    lv_anim_start(&a);
-}
-
-static void spin(lv_obj_t *o, int32_t from, int32_t to, uint32_t ms)
-{
-    lv_anim_t a;
-
-    lv_anim_delete(o, anim_rot_cb);
-
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, o);
-    lv_anim_set_exec_cb(&a, anim_rot_cb);
-    lv_anim_set_values(&a, from, to);
-    lv_anim_set_duration(&a, ms);
-    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-    lv_anim_set_path_cb(&a, lv_anim_path_linear);
-    lv_anim_start(&a);
-}
-
-static void attract_show(void);
-static void attract_dismiss(void);
-
-/* Any tap on the page should dismiss it, but clickable children (labels,
- * images, the orb) would swallow the press. Let every descendant's events
- * bubble up so the overlay's PRESSED handler always fires. */
+/* All children, including the tappable agent rows, pass presses to the overlay. */
 static void bubble_events(lv_obj_t *o)
 {
     uint32_t cnt = lv_obj_get_child_count(o);
-
     lv_obj_add_flag(o, LV_OBJ_FLAG_EVENT_BUBBLE);
     for (uint32_t i = 0; i < cnt; i++) {
         bubble_events(lv_obj_get_child(o, i));
     }
 }
 
-/* Tap anywhere: dismiss on press, so light drags count too. Bubbled child
- * events (labels, images, orb) land in the same handler. */
 static void overlay_pressed_cb(lv_event_t *e)
 {
     (void)e;
-    attract_dismiss();
+    ces_attract_activity();
 }
 
-static void pulse_start(void)
+static void agent_pressed_cb(lv_event_t *e)
 {
-    lv_anim_t a;
+    if (s_vis && !ces_settings_is_open() && !ces_todo_editing()) {
+        ces_pages_show((CES_PAGE_E)(intptr_t)lv_event_get_user_data(e));
+    }
+    /* The press bubbles to the overlay, which handles the fade-out. */
+}
 
-    lv_anim_delete(s_cta, anim_border_opa_cb);
+static void stroke(lv_obj_t *parent, int x, int y, uint32_t color,
+                   const lv_point_precise_t *points, uint32_t count)
+{
+    lv_obj_t *line = lv_line_create(parent);
+    lv_line_set_points(line, points, count);
+    lv_obj_set_style_line_color(line, CES_C(color), 0);
+    lv_obj_set_style_line_width(line, 2, 0);
+    lv_obj_set_style_line_rounded(line, true, 0);
+    lv_obj_set_pos(line, x, y);
+}
 
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, s_cta);
-    lv_anim_set_exec_cb(&a, anim_border_opa_cb);
-    lv_anim_set_values(&a, LV_OPA_COVER, 150);
-    lv_anim_set_duration(&a, 1500);
-    lv_anim_set_delay(&a, 900);
-    lv_anim_set_playback_duration(&a, 1500);
-    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_in_out);
-    lv_anim_start(&a);
+static void agent_row(CES_PAGE_E page)
+{
+    static const lv_point_precise_t chevron[] = {{0, 0}, {6, 6}, {0, 12}};
+    static const lv_point_precise_t check[] = {{5, 10}, {9, 14}, {16, 6}};
+    static const lv_point_precise_t panel[] = {{0, 0}, {19, 0}};
+    static const lv_point_precise_t handle[] = {{0, 0}, {9, 0}};
+    lv_obj_t *row = box(s_overlay, TX, 261 + page * 50, ROW_W, 50);
+    lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(row, agent_pressed_cb, LV_EVENT_PRESSED, (void *)(intptr_t)page);
+    lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, 0);
+    lv_obj_set_style_border_color(row, CES_C(0x363338), 0);
+    lv_obj_set_style_border_width(row, 1, 0);
+
+    if (page == CES_PAGE_CHAT) {
+        for (int i = 0; i < 5; ++i) {
+            int h = i == 2 ? 20 : (i & 1) ? 12 : 4;
+            lv_obj_t *bar = box(row, 2 + i * 5, 25 - h / 2, 2, h);
+            lv_obj_set_style_bg_color(bar, CES_C(ORANGE), 0);
+            lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
+        }
+    } else {
+        lv_obj_t *icon = box(row, 2, 14, 22, 22);
+        lv_obj_set_style_border_width(icon, 2, 0);
+        lv_obj_set_style_border_color(icon, CES_C(ORANGE), 0);
+        lv_obj_set_style_radius(icon, page == CES_PAGE_TODO ? LV_RADIUS_CIRCLE : 4, 0);
+        if (page == CES_PAGE_TODO) {
+            stroke(row, 2, 14, ORANGE, check, 3);
+        } else if (page == CES_PAGE_WEATHER) {
+            lv_obj_set_size(icon, 14, 14);
+            lv_obj_set_pos(icon, 6, 18);
+            lv_obj_set_style_radius(icon, LV_RADIUS_CIRCLE, 0);
+            static const int rays[][2] = {{0,11},{8,8},{11,0},{8,-8},{0,-11},{-8,-8},{-11,0},{-8,8}};
+            for (int i = 0; i < 8; ++i) {
+                lv_obj_t *dot = box(row, 12 + rays[i][0], 24 + rays[i][1], 3, 3);
+                lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+                lv_obj_set_style_bg_color(dot, CES_C(ORANGE), 0);
+                lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+            }
+        } else {
+            stroke(row, 3, 21, ORANGE, panel, 2);
+            stroke(row, 8, 25, ORANGE, handle, 2);
+            for (int x = 6; x <= 11; x += 5) {
+                lv_obj_t *knob = box(row, x, 17, 2, 2);
+                lv_obj_set_style_bg_color(knob, CES_C(ORANGE), 0);
+                lv_obj_set_style_bg_opa(knob, LV_OPA_COVER, 0);
+            }
+        }
+    }
+    lv_obj_t *lab = mk_label(row, &lv_font_montserrat_24, WHITE, s_agents[page]);
+    lv_obj_align(lab, LV_ALIGN_LEFT_MID, 42, 0);
+    stroke(row, ROW_W - 12, 19, 0xA7A5AC, chevron, 3);
 }
 
 static void build(lv_obj_t *orb)
 {
-    lv_obj_t *frame;
-    lv_obj_t *tick;
-
+    static const lv_point_precise_t arrow[] = {{0, 7}, {19, 7}, {12, 0}, {19, 7}, {12, 14}};
     s_orb = orb;
-    if (orb != NULL) {
-        s_home_x   = lv_obj_get_x(orb);
-        s_home_y   = lv_obj_get_y(orb);
-        s_home_idx = lv_obj_get_index(orb);
-    }
-
-    s_overlay = lv_obj_create(lv_layer_top());
-    lv_obj_set_size(s_overlay, lv_pct(100), lv_pct(100));
-    lv_obj_set_pos(s_overlay, 0, 0);
-    lv_obj_remove_flag(s_overlay, LV_OBJ_FLAG_SCROLLABLE);
+    s_overlay = box(lv_layer_top(), 0, 0, CES_SCREEN_W, CES_SCREEN_H);
     lv_obj_add_flag(s_overlay, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_bg_color(s_overlay, CES_C(CES_COLOR_BG), 0);
+    lv_obj_set_style_bg_color(s_overlay, CES_C(CES_STAGE_BG), 0);
     lv_obj_set_style_bg_opa(s_overlay, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(s_overlay, 0, 0);
-    lv_obj_set_style_radius(s_overlay, 0, 0);
-    lv_obj_set_style_pad_all(s_overlay, 0, 0);
     lv_obj_add_event_cb(s_overlay, overlay_pressed_cb, LV_EVENT_PRESSED, NULL);
+    ces_attract_stage_create(s_overlay);
 
-    /* hairline mat */
-    frame = deco(s_overlay);
-    lv_obj_set_pos(frame, 20, 20);
-    lv_obj_set_size(frame, CES_SCREEN_W - 40, CES_SCREEN_H - 40);
-    lv_obj_set_style_radius(frame, 24, 0);
-    lv_obj_set_style_border_width(frame, 1, 0);
-    lv_obj_set_style_border_color(frame, CES_C(CES_COLOR_LINE), 0);
-    lv_obj_set_style_border_opa(frame, LV_OPA_90, 0);
+    artwork(&ces_art_logos, TX - 2, 45);
+    artwork(&ces_art_title, TX - 2, 124);
+    artwork(&ces_art_tagline, TX - 2, 224);
 
-    /* stage: soft glow, concentric rings, slow orbit dots */
-    dot(s_overlay, 300, CES_COLOR_ACCENT, 24, AX - 150, AY - 150);
-    dot(s_overlay, 380, CES_COLOR_ACCENT, 14, AX - 190, AY - 190);
-    dot(s_overlay, 470, CES_COLOR_ACCENT, 8, AX - 235, AY - 235);
-    ring(s_overlay, 396, CES_COLOR_LINE, LV_OPA_80);
-    ring(s_overlay, 462, CES_COLOR_ACCENT, 72);
-
-    s_orbit_a = deco(s_overlay);
-    lv_obj_set_size(s_orbit_a, 480, 480);
-    lv_obj_set_pos(s_orbit_a, AX - 240, AY - 240);
-    lv_obj_set_style_transform_pivot_x(s_orbit_a, lv_pct(50), 0);
-    lv_obj_set_style_transform_pivot_y(s_orbit_a, lv_pct(50), 0);
-    dot(s_orbit_a, 8, CES_COLOR_ACCENT, LV_OPA_COVER, 236, 4);
-    dot(s_orbit_a, 5, CES_COLOR_INK_FAINT, 100, 237, 471);
-
-    s_orbit_b = deco(s_overlay);
-    lv_obj_set_size(s_orbit_b, 400, 400);
-    lv_obj_set_pos(s_orbit_b, AX - 200, AY - 200);
-    lv_obj_set_style_transform_pivot_x(s_orbit_b, lv_pct(50), 0);
-    lv_obj_set_style_transform_pivot_y(s_orbit_b, lv_pct(50), 0);
-    dot(s_orbit_b, 5, CES_COLOR_ACCENT_DEEP, 90, 394, 197);
-
-    /* eyebrow */
-    tick = deco(s_overlay);
-    lv_obj_set_pos(tick, TX, 112);
-    lv_obj_set_size(tick, 4, 20);
-    lv_obj_set_style_radius(tick, 2, 0);
-    lv_obj_set_style_bg_color(tick, CES_C(CES_COLOR_ACCENT), 0);
-    lv_obj_set_style_bg_opa(tick, LV_OPA_COVER, 0);
-
-    {
-        lv_obj_t *eyebrow = mk_label(s_overlay, ces_fonts->sans_16, CES_COLOR_INK_SOFT, "TUYA / TUYAOPEN");
-        lv_obj_set_pos(eyebrow, TX + 18, 108);
-        lv_obj_set_style_text_letter_space(eyebrow, 3, 0);
-        intro_add(eyebrow);
+    for (int i = 0; i < CES_PAGE_MAX; i++) {
+        agent_row((CES_PAGE_E)i);
     }
 
-    {
-        lv_obj_t *h1 = mk_label(s_overlay, ces_fonts->serif_42, CES_COLOR_INK, "Build your Own");
-        lv_obj_set_pos(h1, TX, 146);
-        intro_add(h1);
-
-        lv_obj_t *h2 = mk_label(s_overlay, ces_fonts->serif_42, CES_COLOR_ACCENT, "Agentic AI Hardware");
-        lv_obj_set_pos(h2, TX, 204);
-        intro_add(h2);
-    }
-
-    s_bar = deco(s_overlay);
-    lv_obj_set_pos(s_bar, TX, 276);
-    lv_obj_set_size(s_bar, 56, 3);
-    lv_obj_set_style_radius(s_bar, 2, 0);
-    lv_obj_set_style_bg_color(s_bar, CES_C(CES_COLOR_ACCENT), 0);
-    lv_obj_set_style_bg_opa(s_bar, LV_OPA_COVER, 0);
-    intro_add(s_bar);
-
-    {
-        lv_obj_t *sec = mk_label(s_overlay, ces_fonts->sans_16, CES_COLOR_INK_FAINT,
-                                 "EXPLORE AGENTIC HARDWARES");
-        lv_obj_set_pos(sec, TX, 304);
-        lv_obj_set_style_text_letter_space(sec, 3, 0);
-        intro_add(sec);
-    }
-
-    for (int i = 0; i < 3; i++) {
-        lv_obj_t *row = deco(s_overlay);
-        lv_obj_set_pos(row, TX, 334 + i * 48);
-        lv_obj_set_size(row, 520, 36);
-        dot(row, 6, CES_COLOR_ACCENT, LV_OPA_COVER, 2, 15);
-        lv_obj_t *lab = mk_label(row, ces_fonts->sans_20, CES_COLOR_INK, s_agents[i]);
-        lv_obj_set_pos(lab, 20, 0);
-        intro_add(row);
-    }
-
-    s_cta = deco(s_overlay);
-    lv_obj_set_pos(s_cta, TX, 482);
-    lv_obj_set_size(s_cta, 240, 56);
-    lv_obj_set_style_radius(s_cta, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(s_cta, CES_C(CES_COLOR_ACCENT), 0);
-    lv_obj_set_style_bg_opa(s_cta, 32, 0);
-    lv_obj_set_style_border_width(s_cta, 2, 0);
-    lv_obj_set_style_border_color(s_cta, CES_C(CES_COLOR_ACCENT), 0);
-    lv_obj_set_style_border_opa(s_cta, LV_OPA_COVER, 0);
-    {
-        lv_obj_t *lab = mk_label(s_cta, ces_fonts->sans_20, CES_COLOR_ACCENT, "Tap to Start");
-        lv_obj_center(lab);
-    }
-    intro_add(s_cta);
-
-    {
-        lv_obj_t *hint = mk_label(s_overlay, ces_fonts->sans_16, CES_COLOR_INK_FAINT, "Hold the red button to talk");
-        lv_obj_set_pos(hint, TX, 552);
-        intro_add(hint);
-    }
-
-    /* partner lockup, bottom-right of the mat; static so branding stays steady */
-    {
-        lv_obj_t *img = lv_image_create(s_overlay);
-        lv_image_set_src(img, &ces_logo_tuyaopen);
-        lv_obj_set_pos(img, 820, 520);
-
-        img = lv_image_create(s_overlay);
-        lv_image_set_src(img, &ces_logo_tuya);
-        lv_obj_set_pos(img, 944, 526);
-    }
-
+    lv_obj_t *cta = box(s_overlay, TX, 482, 238, 56);
+    lv_obj_set_style_radius(cta, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(cta, CES_C(0xF05219), 0);
+    lv_obj_set_style_bg_opa(cta, LV_OPA_COVER, 0);
+    lv_obj_t *lab = mk_label(cta, &lv_font_montserrat_24, WHITE, "Tap to Start");
+    lv_obj_align(lab, LV_ALIGN_LEFT_MID, 28, 0);
+    stroke(cta, 189, 21, WHITE, arrow, 5);
+    s_hint = mk_label(s_overlay, LV_FONT_DEFAULT, 0xBDB9B7, "Hold the red button to talk");
+    lv_obj_set_pos(s_hint, TX + 3, 550);
     bubble_events(s_overlay);
-    if (orb != NULL) {
-        lv_obj_add_flag(orb, LV_OBJ_FLAG_EVENT_BUBBLE);
-    }
-
     lv_obj_add_flag(s_overlay, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void anim_opa_cb(void *var, int32_t v)
+{
+    lv_obj_set_style_opa((lv_obj_t *)var, (lv_opa_t)v, 0);
+}
+
+static void fade_done(lv_anim_t *a)
+{
+    (void)a;
+    if (!s_vis) {
+        lv_obj_add_flag(s_overlay, LV_OBJ_FLAG_HIDDEN);
+    } else if (s_orb != NULL) {
+        lv_obj_add_flag(s_orb, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+static void fade(lv_opa_t from, lv_opa_t to, uint32_t duration)
+{
+    lv_anim_t a;
+    lv_anim_delete(s_overlay, anim_opa_cb);
+    if (ces_settings_reduce_motion()) {
+        anim_opa_cb(s_overlay, to);
+        fade_done(NULL);
+        return;
+    }
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, s_overlay);
+    lv_anim_set_exec_cb(&a, anim_opa_cb);
+    lv_anim_set_values(&a, from, to);
+    lv_anim_set_duration(&a, duration);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_set_completed_cb(&a, fade_done);
+    lv_anim_start(&a);
 }
 
 static void attract_show(void)
 {
-    lv_anim_t a;
-
     if ((s_overlay == NULL) || s_vis) {
         return;
     }
     s_vis = true;
-
     lv_obj_move_to_index(s_overlay, -1);
     ces_bright_raise_overlay();
-
-    if (s_orb != NULL) {
-        lv_obj_set_parent(s_orb, s_overlay);
-        lv_obj_set_pos(s_orb, AX - lv_obj_get_width(s_orb) / 2, AY - lv_obj_get_height(s_orb) / 2);
-    }
-
+    lv_obj_update_flag(s_hint, LV_OBJ_FLAG_HIDDEN, ces_talk_mode_get() != CES_TALK_HOLD);
     lv_obj_remove_flag(s_overlay, LV_OBJ_FLAG_HIDDEN);
-    lv_anim_delete(s_overlay, anim_opa_cb);
-    lv_obj_set_style_opa(s_overlay, LV_OPA_TRANSP, 0);
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, s_overlay);
-    lv_anim_set_exec_cb(&a, anim_opa_cb);
-    lv_anim_set_values(&a, LV_OPA_TRANSP, LV_OPA_COVER);
-    lv_anim_set_duration(&a, 260);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_start(&a);
-
-    for (uint16_t i = 0; i < s_intro_n; i++) {
-        slide_in(s_intro[i], 120 + (uint32_t)i * 70);
-    }
-
-    lv_anim_delete(s_bar, anim_w_cb);
-    lv_obj_set_width(s_bar, 0);
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, s_bar);
-    lv_anim_set_exec_cb(&a, anim_w_cb);
-    lv_anim_set_values(&a, 0, 56);
-    lv_anim_set_duration(&a, 520);
-    lv_anim_set_delay(&a, 380);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_start(&a);
-
-    pulse_start();
-    spin(s_orbit_a, 0, 3600, 80000);
-    spin(s_orbit_b, 3600, 0, 56000);
-}
-
-static void fade_out_done(lv_anim_t *a)
-{
-    (void)a;
-
-    lv_obj_add_flag(s_overlay, LV_OBJ_FLAG_HIDDEN);
-
-    if (s_orb != NULL) {
-        uint32_t cnt;
-
-        lv_obj_set_parent(s_orb, lv_screen_active());
-        lv_obj_set_pos(s_orb, s_home_x, s_home_y);
-        cnt = lv_obj_get_child_count(lv_screen_active());
-        if ((s_home_idx >= 0) && ((uint32_t)s_home_idx < cnt)) {
-            lv_obj_move_to_index(s_orb, s_home_idx);
-        }
-    }
+    ces_attract_stage_start(ces_settings_reduce_motion());
+    fade(LV_OPA_TRANSP, LV_OPA_COVER, 260);
 }
 
 static void attract_dismiss(void)
 {
-    lv_anim_t a;
-
     if (!s_vis) {
         return;
     }
     s_vis = false;
-
-    lv_anim_delete(s_cta, anim_border_opa_cb);
-    lv_anim_delete(s_orbit_a, anim_rot_cb);
-    lv_anim_delete(s_orbit_b, anim_rot_cb);
-
-    lv_anim_delete(s_overlay, anim_opa_cb);
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, s_overlay);
-    lv_anim_set_exec_cb(&a, anim_opa_cb);
-    lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_TRANSP);
-    lv_anim_set_duration(&a, 180);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_in);
-    lv_anim_set_completed_cb(&a, fade_out_done);
-    lv_anim_start(&a);
+    ces_attract_stage_stop();
+    if (s_orb != NULL) {
+        lv_obj_remove_flag(s_orb, LV_OBJ_FLAG_HIDDEN);
+    }
+    fade(lv_obj_get_style_opa(s_overlay, 0), LV_OPA_TRANSP, 180);
 }
 
 static void cfg_load(void)
@@ -495,6 +289,8 @@ static void attract_tick(lv_timer_t *t)
 #ifndef LVGL_PC_SIMULATOR
     busy = (ai_mode_get_state() != AI_MODE_STATE_IDLE);
 #endif
+    busy = busy || ces_cursor_busy() || ces_todo_editing() || ces_oven_editing() ||
+           (ces_pages_active() == CES_PAGE_OVEN && ces_oven_query().on);
 
     now = lv_tick_get();
 
@@ -531,6 +327,18 @@ static void attract_tick(lv_timer_t *t)
 /***********************************************************
 ***********************public function**********************
 ***********************************************************/
+bool ces_attract_visible(void)
+{
+    return s_vis;
+}
+
+void ces_attract_activity(void)
+{
+    s_first = false;
+    s_last_active = lv_tick_get();
+    attract_dismiss();
+}
+
 void ces_attract_init(lv_obj_t *orb)
 {
     if (s_overlay != NULL) {

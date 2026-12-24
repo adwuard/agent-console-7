@@ -13,7 +13,10 @@
 #include <string.h>
 
 #include "ces_i18n.h"
+#include "ces_cursor.h"
+#include "ces_pages.h"
 #include "ces_theme.h"
+#include "ces_ui.h"
 #include "tal_api.h"
 
 /***********************************************************
@@ -32,6 +35,7 @@
 ***********************typedef define***********************
 ***********************************************************/
 typedef struct {
+    int  id;
     char text[TODO_TEXT_MAX];
     bool done;
 } TODO_ITEM_T;
@@ -52,6 +56,13 @@ typedef struct {
     lv_obj_t *save_lab;
     lv_obj_t *cancel_lab;
     int       edit_idx;
+    struct {
+        int id;
+        lv_obj_t *toggle, *edit, *remove;
+    } rows[TODO_MAX];
+    int visible_count;
+    bool defer;
+    unsigned pending;
 } TODO_UI_T;
 
 /***********************************************************
@@ -59,6 +70,7 @@ typedef struct {
 ***********************************************************/
 static TODO_ITEM_T s_items[TODO_MAX];
 static int         s_count;
+static int         s_next_id;
 static bool        s_loaded;
 static TODO_UI_T   s_tu;
 
@@ -79,7 +91,7 @@ static void text_clean(char *dst, size_t dstsz, const char *src)
     while ((*src != '\0') && (o + 1 < dstsz)) {
         char c = *src++;
 
-        if ((c == '\r') || (c == '\n') || (c == '|')) {
+        if ((c == '\t') || (c == '\r') || (c == '\n') || (c == '|')) {
             c = ' ';
         }
         if ((c == ' ') && (o == 0)) {
@@ -150,23 +162,31 @@ static void todo_load(void)
     if (!found) {
         seed();
     }
+    for (int i = 0; i < s_count; ++i) {
+        s_items[i].id = ++s_next_id;
+    }
 }
 
-static void todo_save(void)
+static bool todo_save(void)
 {
     size_t cap = (size_t)s_count * (TODO_TEXT_MAX + 4) + 1;
     char  *buf = malloc(cap);
     size_t off = 0;
 
     if (buf == NULL) {
-        return;
+        return false;
     }
     for (int i = 0; i < s_count; i++) {
         off += (size_t)snprintf(buf + off, cap - off, "%c|%s\n", s_items[i].done ? '1' : '0',
                                 s_items[i].text);
     }
-    tal_kv_set(KV_TODOS, buf, off);
+    /* A zero-length KV write can delete the key and reseed the demo. */
+    if (off == 0) {
+        buf[off++] = '\n';
+    }
+    bool saved = tal_kv_set(KV_TODOS, (const uint8_t *)buf, off) == OPRT_OK;
     free(buf);
+    return saved;
 }
 
 /***********************************************************
@@ -178,7 +198,7 @@ int ces_todo_add(const char *text)
     int  idx;
 
     todo_load();
-    if (s_count >= TODO_MAX) {
+    if (s_count >= TODO_MAX || !text || strlen(text) >= TODO_TEXT_MAX) {
         return -1;
     }
     text_clean(clean, sizeof(clean), text);
@@ -186,10 +206,17 @@ int ces_todo_add(const char *text)
         return -1;
     }
     idx = s_count++;
+    s_items[idx].id = ++s_next_id;
     snprintf(s_items[idx].text, sizeof(s_items[idx].text), "%s", clean);
     s_items[idx].done = false;
-    todo_save();
+    if (!todo_save()) {
+        s_count--;
+        return -1;
+    }
     ui_rebuild();
+    if (s_tu.list && !s_tu.defer) {
+        lv_obj_scroll_to_view(lv_obj_get_child(s_tu.list, idx), LV_ANIM_OFF);
+    }
     return idx;
 }
 
@@ -198,15 +225,19 @@ bool ces_todo_set_text(int idx, const char *text)
     char clean[TODO_TEXT_MAX];
 
     todo_load();
-    if ((idx < 0) || (idx >= s_count)) {
+    if ((idx < 0) || (idx >= s_count) || !text || strlen(text) >= TODO_TEXT_MAX) {
         return false;
     }
     text_clean(clean, sizeof(clean), text);
     if (clean[0] == '\0') {
         return false;
     }
+    TODO_ITEM_T previous = s_items[idx];
     snprintf(s_items[idx].text, sizeof(s_items[idx].text), "%s", clean);
-    todo_save();
+    if (!todo_save()) {
+        s_items[idx] = previous;
+        return false;
+    }
     ui_rebuild();
     return true;
 }
@@ -218,7 +249,10 @@ bool ces_todo_toggle(int idx)
         return false;
     }
     s_items[idx].done = !s_items[idx].done;
-    todo_save();
+    if (!todo_save()) {
+        s_items[idx].done = !s_items[idx].done;
+        return false;
+    }
     ui_rebuild();
     return true;
 }
@@ -229,17 +263,34 @@ bool ces_todo_remove(int idx)
     if ((idx < 0) || (idx >= s_count)) {
         return false;
     }
+    TODO_ITEM_T removed = s_items[idx];
     memmove(&s_items[idx], &s_items[idx + 1], (size_t)(s_count - idx - 1) * sizeof(s_items[0]));
     s_count--;
-    todo_save();
+    if (!todo_save()) {
+        memmove(&s_items[idx + 1], &s_items[idx], (size_t)(s_count - idx) * sizeof(s_items[0]));
+        s_items[idx] = removed;
+        s_count++;
+        return false;
+    }
     ui_rebuild();
     return true;
+}
+
+bool ces_todo_editing(void)
+{
+    return s_tu.ovl != NULL;
 }
 
 int ces_todo_count(void)
 {
     todo_load();
     return s_count;
+}
+
+int ces_todo_id(int idx)
+{
+    todo_load();
+    return (idx >= 0 && idx < s_count) ? s_items[idx].id : 0;
 }
 
 const char *ces_todo_text(int idx, bool *done)
@@ -263,7 +314,7 @@ static lv_obj_t *todo_label(lv_obj_t *parent, const lv_font_t *font, uint32_t co
 
     lv_label_set_text(lab, "");
     lv_obj_set_style_text_font(lab, font, 0);
-    lv_obj_set_style_text_color(lab, CES_C(color), 0);
+    ces_bind_text(lab, color, 0);
     return lab;
 }
 
@@ -274,7 +325,7 @@ static lv_obj_t *todo_btn(lv_obj_t *parent, lv_event_cb_t cb, void *user, int32_
     lv_obj_remove_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(btn, w, h);
     lv_obj_set_style_bg_opa(btn, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(btn, CES_C(CES_COLOR_SURFACE), LV_PART_MAIN | LV_STATE_PRESSED);
+    ces_bind_bg(btn, CES_COLOR_SURFACE, LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
     lv_obj_set_style_border_width(btn, 0, LV_PART_MAIN);
@@ -285,7 +336,9 @@ static lv_obj_t *todo_btn(lv_obj_t *parent, lv_event_cb_t cb, void *user, int32_
 
 static void row_toggle_cb(lv_event_t *e)
 {
-    ces_todo_toggle((int)(intptr_t)lv_event_get_user_data(e));
+    if (!ces_todo_toggle((int)(intptr_t)lv_event_get_user_data(e))) {
+        ces_ui_toast(ces_str(CES_STR_SAVE_FAILED));
+    }
 }
 
 static void row_edit_cb(lv_event_t *e)
@@ -295,12 +348,13 @@ static void row_edit_cb(lv_event_t *e)
 
 static void row_del_cb(lv_event_t *e)
 {
-    ces_todo_remove((int)(intptr_t)lv_event_get_user_data(e));
+    if (!ces_todo_remove((int)(intptr_t)lv_event_get_user_data(e))) {
+        ces_ui_toast(ces_str(CES_STR_SAVE_FAILED));
+    }
 }
 
-static void row_build(lv_obj_t *list, int idx)
+static void row_build(lv_obj_t *list, int idx, const TODO_ITEM_T *it)
 {
-    TODO_ITEM_T *it  = &s_items[idx];
     lv_obj_t    *row = todo_btn(list, row_toggle_cb, (void *)(intptr_t)idx, TODO_LIST_W - 8,
                                 TODO_ROW_H - 4);
     lv_obj_t    *box, *dot, *lab, *ebtn, *elab, *dbtn, *dlab;
@@ -313,7 +367,7 @@ static void row_build(lv_obj_t *list, int idx)
     lv_obj_set_size(box, 26, 26);
     lv_obj_align(box, LV_ALIGN_LEFT_MID, 4, 0);
     lv_obj_set_style_radius(box, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(box, CES_C(CES_COLOR_ACCENT), 0);
+    ces_bind_bg(box, CES_COLOR_ACCENT, 0);
     lv_obj_set_style_bg_opa(box, it->done ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(box, 2, 0);
     lv_obj_set_style_border_color(box, CES_C(it->done ? CES_COLOR_ACCENT : CES_COLOR_INK_FAINT), 0);
@@ -325,7 +379,7 @@ static void row_build(lv_obj_t *list, int idx)
         lv_obj_set_size(dot, 10, 10);
         lv_obj_center(dot);
         lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_color(dot, CES_C(CES_COLOR_ON_ACCENT), 0);
+        ces_bind_bg(dot, CES_COLOR_ON_ACCENT, 0);
         lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
         lv_obj_set_style_border_width(dot, 0, 0);
         lv_obj_set_style_pad_all(dot, 0, 0);
@@ -348,44 +402,162 @@ static void row_build(lv_obj_t *list, int idx)
     dlab = todo_label(dbtn, ces_fonts->sans_24, CES_COLOR_INK_SOFT);
     lv_label_set_text(dlab, "\u00D7");
     lv_obj_center(dlab);
+    s_tu.rows[idx].id = it->id;
+    s_tu.rows[idx].toggle = box;
+    s_tu.rows[idx].edit = ebtn;
+    s_tu.rows[idx].remove = dbtn;
 }
 
 static void add_cb(lv_event_t *e)
 {
     (void)e;
+    if (s_count >= TODO_MAX) {
+        ces_ui_toast(ces_str(CES_STR_TODO_ERROR));
+        return;
+    }
     editor_open(-1);
 }
 
-static void ui_rebuild(void)
+static void render_rows(const TODO_ITEM_T *items, int count)
 {
     char buf[80];
 
-    todo_load();
+    s_tu.visible_count = count;
     if (s_tu.panel == NULL) {
         return;
     }
     lv_obj_clean(s_tu.list);
-    for (int i = 0; i < s_count; i++) {
-        row_build(s_tu.list, i);
+    for (int i = 0; i < count; i++) {
+        row_build(s_tu.list, i, &items[i]);
     }
 
     {
         int done = 0;
 
-        for (int i = 0; i < s_count; i++) {
-            if (s_items[i].done) {
+        for (int i = 0; i < count; i++) {
+            if (items[i].done) {
                 done++;
             }
         }
-        snprintf(buf, sizeof(buf), ces_str(CES_STR_TODO_COUNT_FMT), s_count, done);
+        snprintf(buf, sizeof(buf), ces_str(CES_STR_TODO_COUNT_FMT), count, done);
     }
     lv_label_set_text(s_tu.count, buf);
 
-    if (s_count == 0) {
+    if (count == 0) {
         lv_obj_remove_flag(s_tu.empty, LV_OBJ_FLAG_HIDDEN);
     } else {
         lv_obj_add_flag(s_tu.empty, LV_OBJ_FLAG_HIDDEN);
     }
+}
+
+static void ui_rebuild(void)
+{
+    if (s_tu.defer) return;
+    todo_load();
+    render_rows(s_items, s_count);
+}
+
+/* Resolve the ID under the same display lock as the mutation. A row number
+ * from an earlier list could now belong to a different task. */
+static const char *todo_action(const char *action, int id, const char *text)
+{
+    if (!strcmp(action, "list")) {
+        return NULL;
+    }
+    if (ces_todo_editing()) {
+        return "editor_open";
+    }
+    if (!strcmp(action, "add")) {
+        return ces_todo_add(text) >= 0 ? NULL : "cannot_add";
+    }
+
+    int count = ces_todo_count();
+    int idx = 0;
+    while (idx < count && ces_todo_id(idx) != id) {
+        ++idx;
+    }
+    if (idx == count) {
+        return "unknown_task_id";
+    }
+
+    bool saved;
+    if (!strcmp(action, "edit")) {
+        saved = ces_todo_set_text(idx, text);
+    } else if (!strcmp(action, "remove")) {
+        saved = ces_todo_remove(idx);
+    } else if (!strcmp(action, "complete") || !strcmp(action, "reopen")) {
+        bool done;
+        bool target = !strcmp(action, "complete");
+        ces_todo_text(idx, &done);
+        saved = done == target || ces_todo_toggle(idx);
+    } else {
+        return "unknown_action";
+    }
+    return saved ? NULL : "cannot_save";
+}
+
+typedef struct {
+    int count;
+    bool added;
+    TODO_ITEM_T items[TODO_MAX];
+} TODO_RESULT;
+
+static void present_tasks(const void *data)
+{
+    const TODO_RESULT *result = data;
+    --s_tu.pending;
+    render_rows(result->items, result->count);
+    if (result->added)
+        lv_obj_scroll_to_view(lv_obj_get_child(s_tu.list, result->count - 1), LV_ANIM_OFF);
+}
+
+static lv_obj_t *task_control(int id, int control)
+{
+    for (int i = 0; i < s_tu.visible_count; ++i) {
+        if (s_tu.rows[i].id != id) continue;
+        lv_obj_t *row = lv_obj_get_child(s_tu.list, i);
+        lv_obj_scroll_to_view(row, LV_ANIM_OFF);
+        return control == 1 ? s_tu.rows[i].edit : control == 2 ? s_tu.rows[i].remove : s_tu.rows[i].toggle;
+    }
+    return NULL;
+}
+
+static lv_obj_t *edit_control(int id)   { return task_control(id, 1); }
+static lv_obj_t *remove_control(int id) { return task_control(id, 2); }
+static lv_obj_t *toggle_control(int id) { return task_control(id, 0); }
+
+void ces_todo_agent_cancel(void)
+{
+    if (s_tu.pending) {
+        s_tu.pending = 0;
+        ui_rebuild();
+    }
+}
+
+const char *ces_todo_agent_action(const char *action, int id, const char *text)
+{
+    s_tu.defer = true;
+    const char *error = todo_action(action, id, text);
+    s_tu.defer = false;
+    if (error) return error;
+    bool shown = ces_pages_open_tasks();
+    if (!strcmp(action, "list")) return NULL;
+    if (!shown) {
+        ui_rebuild();
+        return NULL;
+    }
+    TODO_RESULT result = {.count = s_count, .added = !strcmp(action, "add")};
+    memcpy(result.items, s_items, s_count * sizeof(*s_items));
+    ++s_tu.pending;
+    if (result.added) {
+        ces_cursor_tap(s_tu.add_btn, NULL, 0);
+    } else {
+        CES_CURSOR_FIND find = !strcmp(action, "edit") ? edit_control :
+                               !strcmp(action, "remove") ? remove_control : toggle_control;
+        ces_cursor_find(find, NULL, id);
+    }
+    ces_cursor_render(present_tasks, &result, offsetof(TODO_RESULT, items) + s_count * sizeof(*s_items));
+    return NULL;
 }
 
 /***********************************************************
@@ -417,10 +589,10 @@ static void editor_save_cb(lv_event_t *e)
     const char *txt = lv_textarea_get_text(s_tu.ta);
 
     (void)e;
-    if (s_tu.edit_idx >= 0) {
-        ces_todo_set_text(s_tu.edit_idx, txt);
-    } else {
-        ces_todo_add(txt);
+    bool saved = s_tu.edit_idx >= 0 ? ces_todo_set_text(s_tu.edit_idx, txt) : ces_todo_add(txt) >= 0;
+    if (!saved) {
+        lv_label_set_text(s_tu.card_title, ces_str(CES_STR_TODO_ERROR));
+        return;
     }
     editor_close();
 }
@@ -433,10 +605,10 @@ static lv_obj_t *editor_action(lv_obj_t *parent, lv_event_cb_t cb, int32_t x, in
     lv_obj_set_size(btn, 172, 38);
     lv_obj_set_pos(btn, x, y);
     lv_obj_set_style_bg_opa(btn, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(btn, CES_C(CES_COLOR_LINE), LV_PART_MAIN | LV_STATE_PRESSED);
+    ces_bind_bg(btn, CES_COLOR_LINE, LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_set_style_border_width(btn, 1, LV_PART_MAIN);
-    lv_obj_set_style_border_color(btn, CES_C(CES_COLOR_LINE), LV_PART_MAIN);
+    ces_bind_border(btn, CES_COLOR_LINE, LV_PART_MAIN);
     lv_obj_set_style_radius(btn, 12, LV_PART_MAIN);
     lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
     lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, NULL);
@@ -456,7 +628,7 @@ static void editor_open(int idx)
     lv_obj_remove_flag(s_tu.ovl, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(s_tu.ovl, lv_pct(100), lv_pct(100));
     lv_obj_set_pos(s_tu.ovl, 0, 0);
-    lv_obj_set_style_bg_color(s_tu.ovl, CES_C(CES_COLOR_INK), 0);
+    lv_obj_set_style_bg_color(s_tu.ovl, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(s_tu.ovl, LV_OPA_60, 0);
     lv_obj_set_style_border_width(s_tu.ovl, 0, 0);
     lv_obj_set_style_pad_all(s_tu.ovl, 0, 0);
@@ -467,10 +639,10 @@ static void editor_open(int idx)
     lv_obj_remove_flag(s_tu.card, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(s_tu.card, 640, 492);
     lv_obj_center(s_tu.card);
-    lv_obj_set_style_bg_color(s_tu.card, CES_C(CES_COLOR_BG), 0);
+    ces_bind_bg(s_tu.card, CES_COLOR_BG, 0);
     lv_obj_set_style_bg_opa(s_tu.card, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s_tu.card, 1, 0);
-    lv_obj_set_style_border_color(s_tu.card, CES_C(CES_COLOR_LINE), 0);
+    ces_bind_border(s_tu.card, CES_COLOR_LINE, 0);
     lv_obj_set_style_radius(s_tu.card, 20, 0);
     lv_obj_set_style_pad_all(s_tu.card, 0, 0);
 
@@ -482,14 +654,14 @@ static void editor_open(int idx)
     lv_obj_set_pos(s_tu.ta, 32, 60);
     lv_obj_set_size(s_tu.ta, 576, 52);
     lv_textarea_set_one_line(s_tu.ta, true);
-    lv_textarea_set_max_length(s_tu.ta, TODO_TEXT_MAX - 6);
-    lv_obj_set_style_bg_color(s_tu.ta, CES_C(CES_COLOR_BG), 0);
+    lv_textarea_set_max_length(s_tu.ta, TODO_TEXT_MAX - 1);
+    ces_bind_bg(s_tu.ta, CES_COLOR_BG, 0);
     lv_obj_set_style_bg_opa(s_tu.ta, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s_tu.ta, 1, 0);
-    lv_obj_set_style_border_color(s_tu.ta, CES_C(CES_COLOR_LINE), 0);
+    ces_bind_border(s_tu.ta, CES_COLOR_LINE, 0);
     lv_obj_set_style_radius(s_tu.ta, 10, 0);
     lv_obj_set_style_text_font(s_tu.ta, ces_fonts->sans_20, 0);
-    lv_obj_set_style_text_color(s_tu.ta, CES_C(CES_COLOR_INK), 0);
+    ces_bind_text(s_tu.ta, CES_COLOR_INK, 0);
     lv_obj_set_style_pad_left(s_tu.ta, 12, 0);
     lv_obj_set_style_pad_right(s_tu.ta, 12, 0);
     if (idx >= 0) {
@@ -505,6 +677,8 @@ static void editor_open(int idx)
     lv_obj_set_style_bg_opa(s_tu.kb, LV_OPA_TRANSP, LV_PART_MAIN);
     lv_obj_set_style_border_width(s_tu.kb, 0, LV_PART_MAIN);
     lv_keyboard_set_textarea(s_tu.kb, s_tu.ta);
+    lv_obj_add_event_cb(s_tu.ta, editor_save_cb, LV_EVENT_READY, NULL);
+    lv_obj_add_event_cb(s_tu.ta, editor_cancel_cb, LV_EVENT_CANCEL, NULL);
 
     btn = editor_action(s_tu.card, editor_cancel_cb, 32, 438);
     s_tu.cancel_lab = todo_label(btn, ces_fonts->sans_16, CES_COLOR_INK);
@@ -535,9 +709,9 @@ void ces_todo_ui_create(lv_obj_t *parent)
 
     btn = editor_action(parent, add_cb, CES_SCREEN_W - TODO_LIST_X - 120, 30);
     lv_obj_set_size(btn, 120, 40);
-    lv_obj_set_style_bg_color(btn, CES_C(CES_COLOR_ACCENT), 0);
+    ces_bind_bg(btn, CES_COLOR_ACCENT, 0);
     lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_border_color(btn, CES_C(CES_COLOR_ACCENT), LV_PART_MAIN);
+    ces_bind_border(btn, CES_COLOR_ACCENT, LV_PART_MAIN);
     s_tu.add_btn = btn;
     s_tu.add_lab = todo_label(btn, ces_fonts->sans_16, CES_COLOR_ON_ACCENT);
     lv_obj_center(s_tu.add_lab);

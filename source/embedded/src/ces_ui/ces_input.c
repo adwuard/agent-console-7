@@ -14,7 +14,7 @@
 #include "ces_hw.h"
 #include "ces_i18n.h"
 #include "ces_key.h"
-#include "ces_pages.h"
+#include "ces_todo.h"
 #include "ces_settings.h"
 #include "ces_ui.h"
 #include "tal_api.h"
@@ -66,7 +66,7 @@ static bool wake_key_tap(void)
         ((mode != AI_CHAT_MODE_WAKEUP) && (mode != AI_CHAT_MODE_FREE))) {
         return false;
     }
-    if (ces_settings_is_open() || (ces_pages_active() != CES_PAGE_CHAT)) {
+    if (ces_settings_is_open() || ces_todo_editing()) {
         return true;
     }
     if (!ces_hw_mic_present()) {
@@ -96,10 +96,8 @@ static int sdl_watch_cb(void *userdata, SDL_Event *event)
         if ((event->key.repeat == 0) && ces_wake_key_matches((int)event->key.keysym.sym) && wake_key_tap()) {
             break;
         }
-        /* Text entry (task editor, Wi-Fi password) also produces SDL key
-         * events, so push-to-talk stays off while an overlay is up or the
-         * TODO/Oven page owns the screen. */
-        if (ces_settings_is_open() || (ces_pages_active() != CES_PAGE_CHAT)) {
+        /* Keep follow-up voice commands available outside text editors. */
+        if (ces_settings_is_open() || ces_todo_editing()) {
             break;
         }
         if (is_enter(&event->key) && (event->key.repeat == 0) && (s_held == false)) {

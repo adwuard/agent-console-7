@@ -44,6 +44,20 @@ aux_source_directory(${APP_PATH}/src APP_SRCS)
 file(GLOB CES_UI_SRCS ${APP_PATH}/src/ces_ui/*.c ${APP_PATH}/src/ces_ui/fonts/*.c)
 list(APPEND APP_SRCS ${CES_UI_SRCS})
 
+# Compile the kiosk artwork into the executable, like the existing UI fonts.
+include(${APP_PATH}/src/ces_ui/embed_art.cmake)
+include(${APP_PATH}/src/ces_ui/cursor_art/embed.cmake)
+include(${APP_PATH}/src/ces_ui/pet_art/embed.cmake)
+include(${APP_PATH}/src/ces_ui/attract_art/embed.cmake)
+include(${APP_PATH}/src/ces_ui/recipe_art/embed.cmake)
+include(${APP_PATH}/src/ces_ui/camera_art/embed.cmake)
+include(${APP_PATH}/src/ces_ui/weather/embed.cmake)
+list(APPEND APP_SRCS ${CMAKE_CURRENT_BINARY_DIR}/ces_cursor_art.c ${CMAKE_CURRENT_BINARY_DIR}/ces_pet_art.c)
+list(APPEND APP_SRCS ${CMAKE_CURRENT_BINARY_DIR}/ces_weather_assets.c)
+list(APPEND APP_SRCS ${CMAKE_CURRENT_BINARY_DIR}/ces_camera_art.c)
+list(APPEND APP_SRCS ${CMAKE_CURRENT_BINARY_DIR}/ces_recipe_art.c)
+list(APPEND APP_SRCS ${CMAKE_CURRENT_BINARY_DIR}/ces_attract_art.c)
+
 set(APP_INC ${APP_PATH}/include ${APP_PATH}/src/ces_ui)
 
 # Headers and macros for the CES demo UI

@@ -122,6 +122,10 @@ OPERATE_RET audio_dp_obj_proc(dp_obj_recv_t *dpobj)
 
         switch (dp->id) {
         case DPID_VOLUME: {
+            if (dp->type != PROP_VALUE || (unsigned)dp->value.dp_value > 100) {
+                PR_WARN("Invalid volume DP");
+                break;
+            }
             uint8_t volume = dp->value.dp_value;
             PR_DEBUG("volume:%d", volume);
             ai_chat_set_volume(volume);
@@ -266,7 +270,12 @@ void user_event_handler_on(tuya_iot_client_t *client, tuya_event_msg_t *event)
 
         audio_dp_obj_proc(dpobj);
 
-        tuya_iot_dp_obj_report(client, dpobj->devid, dpobj->dps, dpobj->dpscnt, 0);
+        for (uint32_t i = 0; i < dpobj->dpscnt; ++i) {
+            if (dpobj->dps[i].id == DPID_VOLUME) {
+                ai_audio_volume_upload();
+                break;
+            }
+        }
 
     } break;
 

@@ -1,0 +1,13 @@
+# Keep the Pi deployment a single binary. No interpreter is needed at build time.
+set(weather_source "#include <stddef.h>\n")
+foreach(input IN ITEMS forecast.py stations.gz)
+    set(path "${CMAKE_CURRENT_LIST_DIR}/${input}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${path}")
+    file(READ "${path}" bytes HEX)
+    string(REGEX REPLACE "(..)" "0x\\1," bytes "${bytes}")
+    get_filename_component(name "${input}" NAME_WE)
+    string(APPEND weather_source "const unsigned char ces_${name}[] = { ${bytes}0 };\n")
+endforeach()
+string(APPEND weather_source "const size_t ces_stations_size = sizeof(ces_stations) - 1;\n")
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/ces_weather_assets.c" CONTENT "${weather_source}" @ONLY)
+unset(weather_source)
