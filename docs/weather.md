@@ -1,5 +1,7 @@
 # 天气与语音
 
+[项目首页](../README.zh-CN.md) · [触屏与语音演示](demo.zh-CN.md) · **简体中文** · [English](weather.en.md)
+
 [播放 1024 × 600 雨天动效](weather/Weather.mp4) · [屏保入口](weather/Screensaver.png)
 
 | 逐小时 | 未来 7 天 | 过去 7 天 |
