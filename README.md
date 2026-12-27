@@ -45,21 +45,16 @@ Hold the red microphone button to talk and release it to send. Tap the duck to w
 
 ## Build with TuyaOpen
 
-Open this repository in **TuyaOpen IDE** for VS Code or Cursor. The extension manages the SDK, builds on your computer and connects to the Pi over SSH. You can change the interface and check the logs in the same editor.
+Open the project in **TuyaOpen IDE** for VS Code or Cursor. The IDE manages the SDK, builds the application on your computer and deploys it to the Raspberry Pi over SSH. Follow the logs in the same editor.
 
-[![TuyaOpen IDE Home showing where to open an existing project](docs/tuyaopen/ide-home.png)](docs/build-with-tuyaopen.md)
+[![TuyaOpen IDE Home with the Open Project button on the right](docs/tuyaopen/ide-home.png)](docs/build-with-tuyaopen.md)
 
-**Try a first edit.** Change one colour in [ces_theme.c](source/embedded/src/ces_ui/ces_theme.c#L26), then build, deploy and run. Look for a mint slider and button in **AI Oven**.
+[Explore the IDE on Raspberry Pi](docs/build-with-tuyaopen.md) · [Install the extension](https://tuyaopen.ai/docs/ide/install) · [Learn more](https://tuyaopen.ai/tuyaopen-ide)
 
-| Ember · original | Mint · after the edit |
-| --- | --- |
-| ![Original LVGL oven controls](docs/tuyaopen/ember-before.en.png) | ![Mint slider and Start cooking button](docs/tuyaopen/ember-after.en.png) |
+<details>
+<summary>Build from the SDK terminal</summary>
 
-[Follow the Pi walkthrough](docs/build-with-tuyaopen.md) · [Install the IDE](https://tuyaopen.ai/docs/ide/install) · [Learn more about TuyaOpen IDE](https://tuyaopen.ai/tuyaopen-ide)
-
-### Build from the SDK terminal
-
-Once the [Raspberry Pi profile is selected](docs/build-with-tuyaopen.md#sdk-terminal), run this from the repository root.
+After selecting the Raspberry Pi profile, start at the repository root.
 
 ```sh
 cd source/embedded
@@ -67,3 +62,5 @@ tos.py build
 ```
 
 For an ARM64 cross-build with Docker, run `TUYAOPEN_SDK=/path/to/TuyaOpenSDK tools/pi_cross/build.sh` from the repository root. See [the build script](tools/pi_cross/build.sh) and [firmware sources](source/embedded/). The desktop OS image and the console application are separate installs.
+
+</details>

@@ -45,21 +45,16 @@
 
 ## Build with TuyaOpen
 
-在 VS Code 或 Cursor 中用 **TuyaOpen IDE** 打开这个工程。扩展会管理 SDK，在电脑上编译，通过 SSH 连接树莓派。改界面、部署和查看日志都能在同一个编辑器内完成。
+在 VS Code 或 Cursor 里打开 **TuyaOpen IDE**。它能管理 SDK，在电脑上编译应用，通过 SSH 部署到树莓派。运行日志直接显示在编辑器里。
 
-[![TuyaOpen IDE 首页，使用 Open Project 打开已有工程](docs/tuyaopen/ide-home.png)](docs/build-with-tuyaopen.zh-CN.md)
+[![TuyaOpen IDE 首页，右侧的 Open Project 用于打开现有工程](docs/tuyaopen/ide-home.png)](docs/build-with-tuyaopen.zh-CN.md)
 
-**从改色开始二次开发。** 在 [ces_theme.c](source/embedded/src/ces_ui/ces_theme.c#L26) 中改一个颜色值，重新编译、部署、运行。打开「AI 烤箱」，看看温度滑块和按钮是否变成薄荷绿。
+[查看树莓派开发图解](docs/build-with-tuyaopen.zh-CN.md) · [安装 IDE](https://tuyaopen.ai/zh/docs/ide/install) · [了解更多](https://tuyaopen.ai/tuyaopen-ide)
 
-| 原版 · 暖橙 | 修改后 · 薄荷绿 |
-| --- | --- |
-| ![暖橙色的温度滑块和开始烹饪按钮](docs/tuyaopen/ember-before.zh.png) | ![修改后的薄荷绿滑块和按钮](docs/tuyaopen/ember-after.zh.png) |
+<details>
+<summary>使用 SDK 终端构建</summary>
 
-[树莓派二次开发教程](docs/build-with-tuyaopen.zh-CN.md) · [安装 IDE](https://tuyaopen.ai/zh/docs/ide/install) · [了解更多](https://tuyaopen.ai/tuyaopen-ide)
-
-### 使用 SDK 终端构建
-
-[选好树莓派配置](docs/build-with-tuyaopen.zh-CN.md#使用-sdk-终端)后，从仓库根目录运行以下命令。
+选好树莓派配置后，从仓库根目录运行以下命令。
 
 ```sh
 cd source/embedded
@@ -67,3 +62,5 @@ tos.py build
 ```
 
 使用 Docker 交叉编译 ARM64 版本时，在仓库根目录运行 `TUYAOPEN_SDK=/path/to/TuyaOpenSDK tools/pi_cross/build.sh`。可查看[编译脚本](tools/pi_cross/build.sh)和[固件源码](source/embedded/)。桌面系统镜像与控制台应用需分别安装。
+
+</details>
