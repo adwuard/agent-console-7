@@ -8,7 +8,7 @@ A desktop voice assistant built with **TuyaOpen and Raspberry Pi Zero 2 W**. Tal
 
 ## Build your own
 
-Start with the [23-page illustrated guide](hardware/guides/Agent-Console-7-Guide.en.pdf). The part IDs match the workbook, print plates and assembly drawings.
+Start with the [24-page illustrated guide](hardware/guides/Agent-Console-7-Guide.en.pdf). The part IDs match the workbook, print plates and assembly drawings.
 
 | What you need | English | 简体中文 |
 | --- | --- | --- |
@@ -17,8 +17,8 @@ Start with the [23-page illustrated guide](hardware/guides/Agent-Console-7-Guide
 | Plate selection and CAD files | [Hardware index](hardware/README.md) | [硬件目录](hardware/README.zh-CN.md) |
 
 1. **Print seven parts.** Open the [0.20 mm Bambu Studio project](hardware/print/P2S_Stop_020.3mf) and select **plates 3–7 only**. Plates 1 and 2 are optional test prints. For a solid side panel, swap plate 6 for plate 8.
-2. **Prepare the Pi.** Write the official Raspberry Pi OS (64-bit) desktop image to a 32 GB microSD card. Insert it before docking the Pi on the Waveshare Zero-DISP-7A. See pages 8–9.
-3. **Route the cables before closing the frame.** USB-C power, the four-pin speaker extension and the optional two-pin fan lead pass through the centre of the stand. Only USB-C exits at the back. See pages 11–13.
+2. **Prepare the Pi.** Write the official Raspberry Pi OS (64-bit) desktop image to a 32 GB microSD card. Insert the card, fit the optional [H01 heatsink kit](hardware/README.md#optional-heatsink) and dock the Pi on the Waveshare Zero-DISP-7A. See pages 8–10.
+3. **Route the cables before closing the frame.** USB-C power, the four-pin speaker extension and the optional two-pin fan lead pass through the centre of the stand. Only USB-C exits at the back. See pages 12–14.
 
 ![Exploded view and cable routing for power, the speaker and the optional fan](hardware/images/assembly.en.png)
 
