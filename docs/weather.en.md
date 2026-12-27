@@ -1,14 +1,16 @@
 # Weather and voice
 
-[Project home](../README.md) · [Touch and voice demo](demo.md) · **English** · [简体中文](weather.md)
+[Project home](../README.md) · [Touch and voice demo](demo.md) · **English** · [简体中文](weather.md) · [Image gallery · PDF](console-gallery.pdf)
 
-[Watch the rain animation at 1024 × 600](weather/Weather.mp4) · [Screensaver entry point](weather/Screensaver.png)
+| Open Weather Agent | Hourly rain forecast |
+| --- | --- |
+| ![Weather Agent on the screensaver](weather/Screensaver.png) | ![Rain in Hangzhou at 8 degrees with an hourly temperature curve](weather/rain.png) |
 
 | Hourly | Next seven days | Previous seven days |
 | --- | --- | --- |
 | ![Hourly forecast for Shenzhen](weather/Hourly.png) | ![Rain in Hangzhou](weather/Forecast.png) | ![Past temperatures in Las Vegas](weather/History.png) |
 
-The images show data at the time of the query, rendered locally in LVGL. The video is silent. Temperatures are in °C. Numbers along the curve correspond to each time, with daily highs above and lows below. Tap the refresh icon on the right to update the forecast. The last sync appears alongside in local time. Reduce Motion freezes the main illustration.
+The images show data at the time of the query, rendered locally in LVGL. Temperatures are in °C. Numbers along the curve correspond to each time, with daily highs above and lows below. Tap the refresh icon on the right to update the forecast. The last sync appears alongside in local time. Reduce Motion freezes the main illustration.
 
 ## Ask by voice
 

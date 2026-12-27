@@ -20,3 +20,9 @@ tuya_config_secrets.h
 
 # Tool logs
 tools/fonts/gen_fonts.log
+
+# Keep local recordings and animation exports out of the documentation.
+/docs/**/*.mp4
+/docs/**/*.mov
+/docs/**/*.webm
+/docs/**/*.gif

@@ -1,10 +1,10 @@
 # Agent Console 7″
 
-[English](README.md) · **简体中文**  |  [装配手册](hardware/guides/Agent-Console-7-Guide.zh.pdf) · [硬件文件](hardware/README.zh-CN.md) · [软件演示](docs/demo.zh-CN.md)
+[English](README.md) · **简体中文**  |  [静态图集 · PDF](docs/console-gallery.pdf) · [装配手册](hardware/guides/Agent-Console-7-Guide.zh.pdf) · [硬件文件](hardware/README.zh-CN.md) · [软件演示](docs/demo.zh-CN.md)
 
 用 **TuyaOpen 和 Raspberry Pi Zero 2 W** 做一台 7 英寸桌面语音助手。问问小鸭明天会不会下雨，或让它在模拟烤箱上设置定时。回答时，小鸭的嘴型会跟着语音变化。
 
-![桌面上的 7 英寸小鸭语音助手，底座后方引出一根 USB-C 线](hardware/images/console.png)
+[![桌面上的 7 英寸小鸭语音助手，底座后方引出一根 USB-C 线](docs/screenshots/console.jpg)](hardware/images/console.png)
 
 ## 动手制作
 
@@ -34,11 +34,14 @@
 
 按住红色麦克风说话，松开发送。摸头可以叫醒小鸭，还能给它换装，或在设置里切换成粒子光球。1024 × 600 的 LVGL 界面支持触控、流式字幕和多语言。
 
-| 嘴型跟随语音 | 音量柱随说话声滚动 |
+| 语音与天气 | 小鸭操作演示 |
 | --- | --- |
-| ![三套衣服下的说话嘴型](docs/pet/speech.gif) | ![麦克风音量柱向左滚动](docs/oven/mic-energy.gif) |
+| ![小鸭听到说话声，麦克风旁显示输入音量](docs/screenshots/voice.jpg) | ![小鸭在设置面板把音量调到 80%](docs/screenshots/volume.jpg) |
+| 按住麦克风说话，松开发送。 | “把音量调到 80%。” |
+| ![天气页显示逐小时气温和降水量](docs/screenshots/weather.jpg) | ![小鸭将模拟烤箱的温度调到 175°C](docs/screenshots/oven.jpg) |
+| “今天下午会下雨吗？” | “把模拟烤箱调到 175 度。” |
 
-[看小鸭操作模拟烤箱](docs/oven/agent-cursor.mp4) · [天气界面与数据](docs/weather.md) · [完整演示、MCP 工具与测试](docs/demo.zh-CN.md)
+[查看原尺寸截图](docs/screenshots/) · [天气界面与数据](docs/weather.md) · [触屏操作、MCP 工具与测试](docs/demo.zh-CN.md)
 
 ## 构建软件
 

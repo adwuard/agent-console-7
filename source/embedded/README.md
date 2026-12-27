@@ -15,7 +15,7 @@ English | [简体中文](./README_zh.md)
 6. Real-time switching of AI entity roles on the APP side
 
 
-![](../../../docs/images/apps/your_chat_bot.png)
+![Duck assistant on the Agent Console home screen](../../docs/pet/duck.png)
 
 ## Hardware Dependencies
 1. Audio capture

@@ -1,16 +1,14 @@
 # Touch and voice demo
 
-[Project home](../README.md) · **English** · [简体中文](demo.zh-CN.md)
+[Project home](../README.md) · **English** · [简体中文](demo.zh-CN.md) · [Image gallery · PDF](console-gallery.pdf)
 
-The demo runs on a 1024 × 600 Raspberry Pi touchscreen. The LVGL interface supports several languages, themes, live audio levels and streaming captions. The screen recordings below use the original interface with simulated input. To build the firmware with the TuyaOpen SDK, run `cd source/embedded && tos.py build` from the repository root.
+The demo runs on a 1024 × 600 Raspberry Pi touchscreen. The LVGL interface supports several languages, themes, live audio levels and streaming captions. These screenshots show the LVGL interface with simulated input. To build the firmware with the TuyaOpen SDK, run `cd source/embedded && tos.py build` from the repository root.
 
 ## Navigation and voice
 
 Each tab in the top bar has a 128 × 60 touch target. Open the gear menu and choose **Settings → Theme** to switch between warm orange, ivory and deep sea. The selection is stored locally. Tap an empty part of the panel or the background to close it.
 
 Hold the red microphone in the bottom-right corner to talk. The microphone stays in place as new level bars appear alongside it and scroll left. Release to finish recording and collapse the bars. Wake and hands-free modes still support tap to wake. A reply on another page appears in a translucent caption. Tap it to dismiss.
-
-![Press, watch the audio levels scroll left and release](oven/mic-energy.gif)
 
 | Voice input | Assistant reply |
 | --- | --- |
@@ -29,13 +27,13 @@ The duck appears on first launch. Go to **Settings → Assistant** to switch bet
 - Tap a portrait on the right to try a hoodie, lobster or panda suit. The duck covers its face, peeks and jumps to show the new outfit. If you change your mind during the transition, the latest selection wins. **Reduce Motion** skips the transition.
 - Status text sits next to Wi-Fi. The main scene shows subtitles over a clear background, while other pages use a translucent panel.
 
-[39-second LVGL demo](pet/companion.mp4) · [Costume change](pet/dress.gif) · [Character artwork and prompts](../tools/pet/prompts.md)
+[Character artwork and prompts](../tools/pet/prompts.md)
 
 ### Speech animation
 
-![Three outfits responding to the same speech energy](pet/speech.gif)
+![The duck speaking in a hoodie, a lobster suit and a panda suit](pet/speech.png)
 
-[Watch at 50 fps](pet/speech.mp4). The silent recording uses simulated touch and audio levels at 1024 × 600.
+All three outfits respond to the same simulated speech input.
 
 - `ces_speech.c` computes RMS energy every 10 ms from the 16 kHz mono reply stream, rejects isolated peaks and background noise, and aligns samples with expected playback. The ring buffer stores time and energy only. Stopping or interrupting playback clears pending samples.
 - Every 20 ms the home screen picks one of 32 beak openings, from a slight movement to a full opening on stressed syllables. The beak closes smoothly in pauses. Only the beak needs redrawing when the rest of the pose is unchanged. Reduce Motion limits its movement.
@@ -43,9 +41,9 @@ The duck appears on first launch. Go to **Settings → Assistant** to switch bet
 
 ### Emotions and scene reactions
 
-![Blinking, jumping, stamping, wiping away tears and laughing](pet/moods.gif)
+![The duck jumping, stamping, wiping away tears and laughing](pet/moods.png)
 
-[40-second reaction demo](pet/reactions.mp4) · [Expressions, props and prompts](../tools/pet/reactions.md)
+[Expressions, props and prompts](../tools/pet/reactions.md)
 
 Tap the current outfit again to cycle through 12 surprises, including bubbles, a magnifying glass and a star. The duck yawns before falling asleep. A tap or a new conversation interrupts a performance.
 
@@ -69,7 +67,9 @@ Try “Set the oven to 100 degrees, add five minutes and start.” The duck flie
 
 Each swing and rebound takes about a second. A button changes colour on impact, with a ring of sparks at the target. The pointer continues from its last position, waits three seconds after the final action and fades away.
 
-[Watch the 12-second LVGL demo](oven/agent-cursor.mp4) with simulated commands at 1024 × 600.
+| Set the temperature to 100 °C | Add five minutes and start |
+| --- | --- |
+| ![Duck moving the oven slider to 100 degrees](oven/temperature.png) | ![The timer starts counting down from 20 minutes and reads 19:59](oven/countdown.png) |
 
 Recipes, camera, tasks, weather and settings share this pointer. When adjusting volume through MCP, the pointer opens Settings if needed, drags the slider and restores the previous panel state. Manual touch takes over immediately. Completed commands stay applied and run only once. Reduce Motion skips pointer animation.
 
@@ -79,7 +79,7 @@ Timing lives in `ces_cursor.c`. Expressions and hammer motion live in `ces_duck.
 
 Open **Weather** from the top bar or tap **Weather Agent** on the screensaver. Browse hourly temperatures, the next seven days or the previous seven days. Tap the city to change location mode. Asking about rain tomorrow opens the forecast. A cloud agent can request the same data through `weather.get` and speak the result.
 
-[Rain animation](weather/Weather.mp4) · [Weather sources, location and MCP](weather.en.md)
+[Weather sources, location and MCP](weather.en.md)
 
 | Try asking | What happens |
 | --- | --- |
@@ -95,6 +95,9 @@ Tap **AI Oven** for the controls or **Agent** to return to the conversation. Fro
 | Recipe gallery, page one | Recipe gallery, page two |
 | --- | --- |
 | ![First eight presets](oven/gallery.jpg) | ![Next eight presets](oven/gallery2.jpg) |
+
+| Camera preview | Oven running |
+| --- | --- |
 | ![Camera preview](oven/camera.jpg) | ![Oven running](oven/cooking.jpg) |
 
 Swipe or use the arrows to browse 16 presets. Select one, adjust the temperature and set hours, minutes and seconds. Tap **Start** to begin. During a run you can add 30 seconds, 5 minutes or 15 minutes. Changing temperature preserves the countdown. Extra time applies only to the current run, capped at 12 hours remaining. Setting a new duration replaces the time left. Clearing the timer or reaching zero stops the run. A restart restores only the settings.
@@ -122,7 +125,7 @@ After a complete Chinese transcript, the device can recognise explicit oven temp
 
 ### Camera simulation
 
-Tap the oven camera to alternate between [pizza](oven/video/pizza.mp4) and [cookies](oven/video/cookies.mp4). Both clips support replay. Reduce Motion shows the final frame. The demo uses local video and requires no camera access.
+Tap the oven camera to alternate between pizza and cookies. Both clips support replay. Reduce Motion shows the final frame. The demo uses local video and requires no camera access.
 
 Ask “What’s in the oven?” to open the preview. An agent with image support can call `device.camera_shot` for the last frame as a JPEG. When the transcript and tool call arrive separately, they share the same preview for 30 seconds so the answer matches the image. Viewing preserves the timer, temperature and run state.
 
@@ -139,7 +142,7 @@ To start the simulation, ask the agent to use the matching recipe. It can select
 | `oven.set_minutes` | Accepts `minutes` from 1 to 720. |
 | `oven.start` · `oven.stop` · `oven.get_state` | Starts, stops or queries the simulation. `seconds` is the configured duration. `remaining_seconds` is time left. |
 
-Seven preset IDs and parameter sets come from the [reference project](https://github.com/adwuard/tuya-agent-smart-oven-demo/tree/7d299edfdfafaa19f6a6041738526f34770e568f). Cookies and eight second-page dishes complete the gallery. All settings are for demonstration. Artwork and previews ship with the application. Generate RGB565 pages with `node tools/pack_recipes.mjs <two-column-four-row-atlas.png> [page]`. After replacing the clips, run `node tools/pack_camera.mjs`. The source is 3.25 seconds at 24 fps. Playback decodes at 12 fps.
+Seven preset IDs and parameter sets come from the [reference project](https://github.com/adwuard/tuya-agent-smart-oven-demo/tree/7d299edfdfafaa19f6a6041738526f34770e568f). Cookies and eight second-page dishes complete the gallery. All settings are for demonstration. Artwork and previews ship with the application. Generate RGB565 pages with `node tools/pack_recipes.mjs <two-column-four-row-atlas.png> [page]`. Normal builds use the packed frames. To replace the previews, place two local MP4 files named `pizza` and `cookies` in `docs/oven/video/` and run `node tools/pack_camera.mjs`. Each source runs for 3.25 seconds at 24 fps. Playback decodes at 12 fps.
 
 ### Regression tests
 

@@ -1,10 +1,10 @@
 # Agent Console 7″
 
-**English** · [简体中文](README.zh-CN.md)  |  [Build guide](hardware/guides/Agent-Console-7-Guide.en.pdf) · [Hardware files](hardware/) · [Software demo](docs/demo.md)
+**English** · [简体中文](README.zh-CN.md)  |  [Image gallery · PDF](docs/console-gallery.pdf) · [Build guide](hardware/guides/Agent-Console-7-Guide.en.pdf) · [Hardware files](hardware/) · [Software demo](docs/demo.md)
 
 A desktop voice assistant built with **TuyaOpen and Raspberry Pi Zero 2 W**. Talk to a little duck on a 7-inch touchscreen, ask about tomorrow’s weather or watch it set a timer on a simulated oven. The duck’s beak moves with the reply audio.
 
-![Desk view of the 7-inch console with the duck assistant and a single USB-C cable](hardware/images/console.png)
+[![Desk view of the 7-inch console with the duck assistant and a single USB-C cable](docs/screenshots/console.jpg)](hardware/images/console.png)
 
 ## Build your own
 
@@ -34,11 +34,14 @@ Four clips hold the display in an ivory frame. A pine-green ribbed stand sets th
 
 Hold the red microphone button to talk and release it to send. Tap the duck to wake it, change its outfit or switch to the particle orb in Settings. The 1024 × 600 LVGL interface also supports touch controls, streaming captions and multiple languages.
 
-| The duck follows the reply audio | The microphone shows input level |
+| Voice and weather | The duck at the controls |
 | --- | --- |
-| ![Three costumes with the same speech animation](docs/pet/speech.gif) | ![Volume bars scroll away from the microphone](docs/oven/mic-energy.gif) |
+| ![The duck listens as the input meter fills next to the microphone](docs/screenshots/voice.jpg) | ![The duck sets the volume to 80% in Settings](docs/screenshots/volume.jpg) |
+| Hold the microphone and speak. | “Turn the volume up to 80%.” |
+| ![Hourly temperatures and precipitation on the weather screen](docs/screenshots/weather.jpg) | ![The duck sets the simulated oven to 175°C](docs/screenshots/oven.jpg) |
+| “Will it rain this afternoon?” | “Set the simulated oven to 175 degrees.” |
 
-[Watch the duck operate the oven](docs/oven/agent-cursor.mp4) · [Explore the weather display](docs/weather.en.md) · [See the full demo, MCP tools and tests](docs/demo.md)
+[Full-size screenshots](docs/screenshots/) · [Explore the weather display](docs/weather.en.md) · [Touch controls, MCP tools and tests](docs/demo.md)
 
 ## Build the software
 

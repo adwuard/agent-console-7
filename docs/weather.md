@@ -1,14 +1,16 @@
 # 天气与语音
 
-[项目首页](../README.zh-CN.md) · [触屏与语音演示](demo.zh-CN.md) · **简体中文** · [English](weather.en.md)
+[项目首页](../README.zh-CN.md) · [触屏与语音演示](demo.zh-CN.md) · **简体中文** · [English](weather.en.md) · [静态图集 · PDF](console-gallery.pdf)
 
-[播放 1024 × 600 雨天动效](weather/Weather.mp4) · [屏保入口](weather/Screensaver.png)
+| 屏保上的天气入口 | 杭州雨天的逐小时气温 |
+| --- | --- |
+| ![点屏保上的 Weather Agent 进入天气页](weather/Screensaver.png) | ![杭州正在下雨，当前气温 8 度](weather/rain.png) |
 
 | 逐小时 | 未来 7 天 | 过去 7 天 |
 | --- | --- | --- |
 | ![深圳逐小时预报](weather/Hourly.png) | ![杭州雨天周预报](weather/Forecast.png) | ![拉斯维加斯历史气温](weather/History.png) |
 
-这些是查询时的天气数据在本机 LVGL 中的渲染。视频无声。温度以摄氏度显示，曲线上的数字对应各时间点，日趋势上方是高温，下方是低温。点右侧刷新图标可以重新查询，旁边显示当地时间的最近一次预报同步时间。开启「减少动效」后主图保持静止。
+这些是查询时的天气数据在本机 LVGL 中的渲染。温度以摄氏度显示，曲线上的数字对应各时间点，日趋势上方是高温，下方是低温。点右侧刷新图标可以重新查询，旁边显示当地时间的最近一次预报同步时间。开启「减少动效」后主图保持静止。
 
 ## 语音问答
 

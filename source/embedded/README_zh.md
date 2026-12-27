@@ -14,7 +14,7 @@
 5. 蓝牙配网快捷连接路由器
 6. APP 端实时切换 AI 智能体角色
 
-![](../../../docs/images/apps/your_chat_bot.png)
+![Agent Console 小鸭语音助手界面](../../docs/pet/duck.png)
 
 ## 依赖硬件能力
 1. 音频采集
