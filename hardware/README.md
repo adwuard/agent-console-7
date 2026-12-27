@@ -1,6 +1,6 @@
 # Agent Console 7″ · Hardware
 
-[Project home](../README.md) · **English** · [简体中文](README.zh-CN.md) · [Image gallery · PDF](../docs/console-gallery.pdf)
+[Project home](../README.md) · **English** · [简体中文](README.zh-CN.md) · [Image gallery · PDF](../docs/console-gallery.pdf) · [Build with TuyaOpen](../docs/build-with-tuyaopen.md)
 
 **HW 1.1** pairs the Waveshare Zero-DISP-7A with a Raspberry Pi Zero 2 W. The four-clip frame has stops to limit travel. Inside the 45° ribbed stand, two bars hold a single speaker on silicone pads. The aluminium heatsink and 5 V fan are independent options.
 

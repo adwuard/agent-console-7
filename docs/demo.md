@@ -1,6 +1,6 @@
 # Touch and voice demo
 
-[Project home](../README.md) · **English** · [简体中文](demo.zh-CN.md) · [Image gallery · PDF](console-gallery.pdf)
+[Project home](../README.md) · **English** · [简体中文](demo.zh-CN.md) · [Image gallery · PDF](console-gallery.pdf) · [Build with TuyaOpen](build-with-tuyaopen.md)
 
 The demo runs on a 1024 × 600 Raspberry Pi touchscreen. The LVGL interface supports several languages, themes, live audio levels and streaming captions. These screenshots show the LVGL interface with simulated input. To build the firmware with the TuyaOpen SDK, run `cd source/embedded && tos.py build` from the repository root.
 

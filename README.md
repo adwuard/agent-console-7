@@ -1,6 +1,6 @@
 # Agent Console 7″
 
-**English** · [简体中文](README.zh-CN.md)  |  [Image gallery · PDF](docs/console-gallery.pdf) · [Build guide](hardware/guides/Agent-Console-7-Guide.en.pdf) · [Hardware files](hardware/) · [Software demo](docs/demo.md)
+**English** · [简体中文](README.zh-CN.md)  |  [Build with TuyaOpen](docs/build-with-tuyaopen.md) · [Image gallery · PDF](docs/console-gallery.pdf) · [Build guide](hardware/guides/Agent-Console-7-Guide.en.pdf) · [Hardware files](hardware/) · [Software demo](docs/demo.md)
 
 A desktop voice assistant built with **TuyaOpen and Raspberry Pi Zero 2 W**. Talk to a little duck on a 7-inch touchscreen, ask about tomorrow’s weather or watch it set a timer on a simulated oven. The duck’s beak moves with the reply audio.
 
@@ -8,7 +8,7 @@ A desktop voice assistant built with **TuyaOpen and Raspberry Pi Zero 2 W**. Tal
 
 ## Build your own
 
-Start with the [24-page illustrated guide](hardware/guides/Agent-Console-7-Guide.en.pdf). The part IDs match the workbook, print plates and assembly drawings.
+Start with the [25-page illustrated guide](hardware/guides/Agent-Console-7-Guide.en.pdf). The part IDs match the workbook, print plates and assembly drawings.
 
 | What you need | English | 简体中文 |
 | --- | --- | --- |
@@ -43,9 +43,23 @@ Hold the red microphone button to talk and release it to send. Tap the duck to w
 
 [Full-size screenshots](docs/screenshots/) · [Explore the weather display](docs/weather.en.md) · [Touch controls, MCP tools and tests](docs/demo.md)
 
-## Build the software
+## Build with TuyaOpen
 
-With the TuyaOpen SDK configured, run the following from the repository root.
+Open this repository in **TuyaOpen IDE** for VS Code or Cursor. The extension manages the SDK, builds on your computer and connects to the Pi over SSH. You can change the interface and check the logs in the same editor.
+
+[![TuyaOpen IDE Home showing where to open an existing project](docs/tuyaopen/ide-home.png)](docs/build-with-tuyaopen.md)
+
+**Try a first edit.** Change one colour in [ces_theme.c](source/embedded/src/ces_ui/ces_theme.c#L26), then build, deploy and run. Look for a mint slider and button in **AI Oven**.
+
+| Ember · original | Mint · after the edit |
+| --- | --- |
+| ![Original LVGL oven controls](docs/tuyaopen/ember-before.en.png) | ![Mint slider and Start cooking button](docs/tuyaopen/ember-after.en.png) |
+
+[Follow the Pi walkthrough](docs/build-with-tuyaopen.md) · [Install the IDE](https://tuyaopen.ai/docs/ide/install) · [Learn more about TuyaOpen IDE](https://tuyaopen.ai/tuyaopen-ide)
+
+### Build from the SDK terminal
+
+Once the [Raspberry Pi profile is selected](docs/build-with-tuyaopen.md#sdk-terminal), run this from the repository root.
 
 ```sh
 cd source/embedded

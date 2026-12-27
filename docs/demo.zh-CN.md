@@ -1,6 +1,6 @@
 # 触屏与语音演示
 
-[项目首页](../README.zh-CN.md) · **简体中文** · [English](demo.md) · [静态图集 · PDF](console-gallery.pdf)
+[项目首页](../README.zh-CN.md) · **简体中文** · [English](demo.md) · [静态图集 · PDF](console-gallery.pdf) · [树莓派二次开发](build-with-tuyaopen.zh-CN.md)
 
 
 树莓派 1024 × 600 触屏语音 Agent 演示，支持多语言、主题切换、实时音量和流式字幕。

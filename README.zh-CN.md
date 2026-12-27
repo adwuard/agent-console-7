@@ -1,6 +1,6 @@
 # Agent Console 7″
 
-[English](README.md) · **简体中文**  |  [静态图集 · PDF](docs/console-gallery.pdf) · [装配手册](hardware/guides/Agent-Console-7-Guide.zh.pdf) · [硬件文件](hardware/README.zh-CN.md) · [软件演示](docs/demo.zh-CN.md)
+[English](README.md) · **简体中文**  |  [二次开发](docs/build-with-tuyaopen.zh-CN.md) · [静态图集 · PDF](docs/console-gallery.pdf) · [装配手册](hardware/guides/Agent-Console-7-Guide.zh.pdf) · [硬件文件](hardware/README.zh-CN.md) · [软件演示](docs/demo.zh-CN.md)
 
 用 **TuyaOpen 和 Raspberry Pi Zero 2 W** 做一台 7 英寸桌面语音助手。问问小鸭明天会不会下雨，或让它在模拟烤箱上设置定时。回答时，小鸭的嘴型会跟着语音变化。
 
@@ -8,7 +8,7 @@
 
 ## 动手制作
 
-从 [24 页图解手册](hardware/guides/Agent-Console-7-Guide.zh.pdf) 开始。物料清单、打印盘和装配插图使用相同的零件编号。
+从 [25 页图解手册](hardware/guides/Agent-Console-7-Guide.zh.pdf) 开始。物料清单、打印盘和装配插图使用相同的零件编号。
 
 | 用途 | 简体中文 | English |
 | --- | --- | --- |
@@ -43,9 +43,23 @@
 
 [查看原尺寸截图](docs/screenshots/) · [天气界面与数据](docs/weather.md) · [触屏操作、MCP 工具与测试](docs/demo.zh-CN.md)
 
-## 构建软件
+## Build with TuyaOpen
 
-配置好 TuyaOpen SDK 后，从仓库根目录运行以下命令。
+在 VS Code 或 Cursor 中用 **TuyaOpen IDE** 打开这个工程。扩展会管理 SDK，在电脑上编译，通过 SSH 连接树莓派。改界面、部署和查看日志都能在同一个编辑器内完成。
+
+[![TuyaOpen IDE 首页，使用 Open Project 打开已有工程](docs/tuyaopen/ide-home.png)](docs/build-with-tuyaopen.zh-CN.md)
+
+**从改色开始二次开发。** 在 [ces_theme.c](source/embedded/src/ces_ui/ces_theme.c#L26) 中改一个颜色值，重新编译、部署、运行。打开「AI 烤箱」，看看温度滑块和按钮是否变成薄荷绿。
+
+| 原版 · 暖橙 | 修改后 · 薄荷绿 |
+| --- | --- |
+| ![暖橙色的温度滑块和开始烹饪按钮](docs/tuyaopen/ember-before.zh.png) | ![修改后的薄荷绿滑块和按钮](docs/tuyaopen/ember-after.zh.png) |
+
+[树莓派二次开发教程](docs/build-with-tuyaopen.zh-CN.md) · [安装 IDE](https://tuyaopen.ai/zh/docs/ide/install) · [了解更多](https://tuyaopen.ai/tuyaopen-ide)
+
+### 使用 SDK 终端构建
+
+[选好树莓派配置](docs/build-with-tuyaopen.zh-CN.md#使用-sdk-终端)后，从仓库根目录运行以下命令。
 
 ```sh
 cd source/embedded

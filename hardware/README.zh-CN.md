@@ -1,6 +1,6 @@
 # Agent Console 7″ · 硬件
 
-[项目首页](../README.zh-CN.md) · [English](README.md) · **简体中文** · [静态图集 · PDF](../docs/console-gallery.pdf)
+[项目首页](../README.zh-CN.md) · [English](README.md) · **简体中文** · [静态图集 · PDF](../docs/console-gallery.pdf) · [树莓派二次开发](../docs/build-with-tuyaopen.zh-CN.md)
 
 **HW 1.1** 使用微雪 Zero-DISP-7A 和 Raspberry Pi Zero 2 W。屏幕由四枚带限位的弹性卡扣固定。45° 竖纹底座内，两根压条通过硅胶垫固定一只喇叭。铝散热片和 5 V 风扇可分别选装，也可同时使用。
 
