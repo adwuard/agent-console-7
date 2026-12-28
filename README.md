@@ -8,7 +8,7 @@ A desktop voice assistant built with **TuyaOpen and Raspberry Pi Zero 2 W**. Tal
 
 ## Build your own
 
-Start with the [25-page illustrated guide](hardware/guides/Agent-Console-7-Guide.en.pdf). The part IDs match the workbook, print plates and assembly drawings.
+Start with the [27-page illustrated guide](hardware/guides/Agent-Console-7-Guide.en.pdf). Compare six filament palettes on [page 4](hardware/guides/Agent-Console-7-Guide.en.pdf#page=4) before choosing your print plates. The part IDs match the workbook and assembly drawings.
 
 | What you need | English | 简体中文 |
 | --- | --- | --- |
@@ -16,9 +16,11 @@ Start with the [25-page illustrated guide](hardware/guides/Agent-Console-7-Guide
 | Parts, pictures and order quantities | [BOM · XLSX](hardware/bom/Agent-Console-7-BOM.en.xlsx) | [图文物料清单 · XLSX](hardware/bom/Agent-Console-7-BOM.zh.xlsx) |
 | Plate selection and CAD files | [Hardware index](hardware/README.md) | [硬件目录](hardware/README.zh-CN.md) |
 
-1. **Print seven parts.** Open the [0.20 mm Bambu Studio project](hardware/print/P2S_Stop_020.3mf) and select **plates 3–7 only**. Plates 1 and 2 are optional test prints. For a solid side panel, swap plate 6 for plate 8.
-2. **Prepare the Pi.** Write the official Raspberry Pi OS (64-bit) desktop image to a 32 GB microSD card. Insert the card, fit the optional [H01 heatsink kit](hardware/README.md#optional-heatsink) and dock the Pi on the Waveshare Zero-DISP-7A. See pages 8–10.
-3. **Route the cables before closing the frame.** USB-C power, the four-pin speaker extension and the optional two-pin fan lead pass through the centre of the stand. Only USB-C exits at the back. See pages 12–14.
+**HW 1.2** puts the ports and panel on the right as you face the screen. For an HW 1.1 build, [reprint only P02](hardware/print/AC07_P2S_020_P02_Only.3mf) and follow the [orientation drawing](hardware/images/orientation.en.png).
+
+1. **Print seven parts.** In the [0.20 mm Bambu Studio project](hardware/print/P2S_Stop_020.3mf), select plates **1, 2, 3 and 5** plus one side panel. Choose **4 · P04A** for Ethernet, USB or other peripheral cables, or **6 · P04B** to close the side opening. Both options route USB-C power out the back of the stand.
+2. **Prepare the Pi.** Write the official Raspberry Pi OS (64-bit) desktop image to a 32 GB microSD card. Insert the card, fit the optional [H01 heatsink kit](hardware/README.md#optional-heatsink) and dock the Pi on the Waveshare Zero-DISP-7A. See pages 10–12.
+3. **Route the cables before closing the frame.** USB-C power, the four-pin speaker extension and the optional two-pin fan lead pass through the centre of the stand. Only USB-C exits at the back. See pages 14–16.
 
 ![Exploded view and cable routing for power, the speaker and the optional fan](hardware/images/assembly.en.png)
 

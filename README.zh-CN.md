@@ -8,7 +8,7 @@
 
 ## 动手制作
 
-从 [25 页图解手册](hardware/guides/Agent-Console-7-Guide.zh.pdf) 开始。物料清单、打印盘和装配插图使用相同的零件编号。
+从 [27 页图解手册](hardware/guides/Agent-Console-7-Guide.zh.pdf) 开始。先看[第 4 页的六款配色](hardware/guides/Agent-Console-7-Guide.zh.pdf#page=4)，再选打印盘。物料清单、打印盘和装配插图使用相同的零件编号。
 
 | 用途 | 简体中文 | English |
 | --- | --- | --- |
@@ -16,9 +16,11 @@
 | 零件图片与采购数量 | [图文物料清单 · XLSX](hardware/bom/Agent-Console-7-BOM.zh.xlsx) | [BOM · XLSX](hardware/bom/Agent-Console-7-BOM.en.xlsx) |
 | 选盘和 CAD 文件 | [硬件目录](hardware/README.zh-CN.md) | [Hardware index](hardware/README.md) |
 
-1. **打印七件。** 用 Bambu Studio 打开 [0.20 mm 工程](hardware/print/P2S_Stop_020.3mf)，默认**只打第 3–7 盘**。第 1、2 盘是可选试件。需要封闭侧板时，用第 8 盘替换第 6 盘。
-2. **准备树莓派。** 把官方带桌面的 Raspberry Pi OS（64 位）写入 32 GB microSD 卡。先插卡，按需装上 [H01 散热片套件](hardware/README.zh-CN.md#选装散热片)，再将主板装到微雪 Zero-DISP-7A 屏幕背面。见手册第 8–10 页。
-3. **先穿线，再扣前框。** USB-C 供电线、4 针喇叭延长线和选装风扇的 2 针延长线穿过底座中央。最终只有 USB-C 从后方引出。见第 12–14 页。
+**HW 1.2** 正面看，接口和侧挡板在右侧。已有 HW 1.1 打印件可[只补打 P02 后盖](hardware/print/AC07_P2S_020_P02_Only.3mf)，按[正反面示意图](hardware/images/orientation.zh.png)转动屏幕和前框。
+
+1. **打印七件。** 用 Bambu Studio 打开 [0.20 mm 工程](hardware/print/P2S_Stop_020.3mf)，勾选第 **1、2、3、5** 盘，再选一款侧挡板。网线、USB 等外设线从侧面引出时，选 **第 4 盘 P04A**。想封闭侧面开口，选 **第 6 盘 P04B**。两款的 USB-C 主供电线都从底座后方引出。
+2. **准备树莓派。** 把官方带桌面的 Raspberry Pi OS（64 位）写入 32 GB microSD 卡。先插卡，按需装上 [H01 散热片套件](hardware/README.zh-CN.md#选装散热片)，再将主板装到微雪 Zero-DISP-7A 屏幕背面。见手册第 10–12 页。
+3. **先穿线，再扣前框。** USB-C 供电线、4 针喇叭延长线和选装风扇的 2 针延长线穿过底座中央。最终只有 USB-C 从后方引出。见第 14–16 页。
 
 ![整机爆炸图与供电、喇叭和选装风扇的穿线示意](hardware/images/assembly.zh.png)
 

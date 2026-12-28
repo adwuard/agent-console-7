@@ -1,3 +1,13 @@
+# Some binary OCP 8 distributions expose nested modules under OCP.OCP.
+import sys
+try:
+ import OCP.OCP as _ocp
+except ImportError:
+ pass
+else:
+ for _name, _module in list(sys.modules.items()):
+  if _name.startswith('OCP.OCP.'):
+   sys.modules.setdefault(_name.replace('OCP.OCP.','OCP.',1),_module)
 from OCP.STEPControl import STEPControl_Reader
 from OCP.BRepTools import BRepTools
 from OCP.TopAbs import TopAbs_SOLID,TopAbs_COMPOUND,TopAbs_EDGE,TopAbs_FACE

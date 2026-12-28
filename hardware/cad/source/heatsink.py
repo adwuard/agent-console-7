@@ -86,7 +86,7 @@ def pieces():
     return items
 
 def installed(s):
-    return desk(tr(s,pose(0,-1,0,-60.80,1,0,0,-6.5204,0,0,1,7.10)))
+    return desk(tr(s,pose(0,1,0,60.80,-1,0,0,6.5204,0,0,1,7.10)))
 
 if __name__=='__main__':
     io.palette[:]=COLORS
@@ -94,4 +94,4 @@ if __name__=='__main__':
     p=pieces()
     io.step('H01_Zero_Heatsink',[(p[0][0],move(p[0][1],0,0,-SEAT),0)])
     io.step('H01_Kit',[(n,installed(s),m) for n,s,m in p],
-            'AC07 | Add to original assembly at origin | supplied hardware reference')
+            'AC07 HW1.2 | Installed over Pi opposite right-hand ports')

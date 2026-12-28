@@ -51,7 +51,7 @@ def backstock():
  a=add(a,*[rr(w,h,min(1,h/2),.90 if y==0 else 1.075,26.2,x,y) for x,y,w,h in lands])
  a=add(a,*[cyl(x,y,5.0,18.6,26.1) for x,y in mount])
  a=cut(a,*[cyl(x,y,M3_PILOT/2,20.1,29) for x,y in mount])
- a=cut(a,*[cone(x,y,M3_PILOT/2,M3_PILOT/2+.60,27.5,28.1) for x,y in mount])
+ a=cut(a,*[m3_lead(x,y,27.5) for x,y in mount])
  a=cut(a,*vents(24,29))
  a=cut(a,through_window(24,30))
  a=soften(a,.80,lambda b:b[2]==b[5]==25.8 and abs(b[0])<=15.01 and abs(b[1]+14)<.01 and b[3]-b[0]>20,one=True)

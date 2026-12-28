@@ -74,27 +74,36 @@ def rr(width,height,r,z0,z1,x=0,y=0):
  return extrude(w.Wire(),0,0,z1-z0)
 k=sqrt(.5)
 H=91*k+9
-# In the work plane u=X, v=Z-1.02, w=-Y. The glass faces the user at -Y in the assembly.
+# HW1.2 local axes in the source STEP: u=-X, v=1.02-Z, w=-Y. The front faces desk -Y.
 world=pose(-1,0,0,0, 0,k,k,0, 0,k,-k,H)
-ref2local=pose(1,0,0,0, 0,0,1,-1.02, 0,-1,0,0)
+ref2local=pose(-1,0,0,0, 0,0,-1,1.02, 0,-1,0,0)
 def desk(s):return tr(s,world)
 def local(s):return tr(s,world.Inverted())
 M2_PILOT=1.80
-M3_PILOT=2.70
+M3_PILOT=2.85  # M3 x 0.35, directly threaded into the printed bosses
+def m3_lead(x,y,z):
+ # Hold the opening at Ø3.70 and the entry depth at 0.50 mm.
+ # Continue the cutter another 0.10 mm beyond the face.
+ r=M3_PILOT/2
+ return cone(x,y,r,r+(1.85-r)*1.2,z,z+.60)
 xs=[(x,y) for x in [-87,0,87] for y in [-58.7,58.7]]
 mount=[(x,y) for x in [-35,35] for y in [-40,-12]]
 # w extent of the cable openings. Round both ends, and open at the parting plane.
+def panel_pose(s):
+ # HW1.2. In the screen-local plane, rear view +X maps to the user's left.
+ # Rotate the purchased module and its interface features as a rigid group.
+ return turn(s,(0,0,1),180)
 def outlets(a,rear=False):
- # The smaller right auxiliary port is closed on BOTH shells.
+ # Transform the tools only. The base screw pattern, vents and window stay put.
  # The capture channel opens along w at the parting line. Inside cheeks are
  # grown locally to avoid the 2.5 mm wall opening the groove into the cavity.
  if rear:
-  a=add(a,rr(4.4,97.8,1.,20.25,26.05,99.65,3))
-  a=add(a,*[rr(4.4,5.4,1.,9,20.75,99.65,v) for v in [-43.2,49.2]])
+  a=add(a,panel_pose(rr(4.4,97.8,1.,20.25,26.05,99.65,3)))
+  a=add(a,*[panel_pose(rr(4.4,5.4,1.,9,20.75,99.65,v)) for v in [-43.2,49.2]])
  side=pose(0,0,1,0,1,0,0,0,0,1,0,0)
  io=tr(rr(89,18.8,2.8,84,110,3,12),side)
  track=tr(rr(93.8,22.,1.6,99.,102.2,3,12),side)
- return cut(cut(a,io),track)
+ return cut(cut(a,panel_pose(io)),panel_pose(track))
 
 def via_y(x,z,r,y1,y2):
  return tr(cyl(x,-z,r,y1,y2),pose(1,0,0,0,0,0,1,0,0,-1,0,0))
@@ -125,7 +134,7 @@ def comb():
  s=add(s,guide_saddle(saddle(True)))
  return s
 def comb_local(s):
- return tr(s,pose(0,0,1,99.3,1,0,0,0,0,1,0,0))
+ return panel_pose(tr(s,pose(0,0,1,99.3,1,0,0,0,0,1,0,0)))
 def bezel():
  a=rr(208,126,15,-3.6,9)
  a=rim(a,-3.6,2.1,True); a=rim(a,9,.55,True)
@@ -139,6 +148,7 @@ def bezel():
 # Contact pads on the black border. The glass is isolated by separate soft tape.
 lands=[(x,y,6.6,5.4) for x in [-89.8,89.8] for y in [-49.7,50.5]]
 lands+=[(0,53.65,24,2.4),(0,-51.6,24,4.8),(-90,0,6,15)]
+lands=[(-x,-y,w,h) for x,y,w,h in lands]  # follow glass + FPC
 def vents(d1,d2,clear=0):
  out=[]
  for i in range(-9,10):
@@ -177,7 +187,7 @@ def cover():
  a=cut(a,*[cyl(x,y,3.0,23.5,31) for x,y in xs])
  a=add(a,*[cyl(x,y,5.0,18.6,26.1) for x,y in mount])
  a=cut(a,*[cyl(x,y,M3_PILOT/2,20.1,29) for x,y in mount])
- a=cut(a,*[cone(x,y,M3_PILOT/2,M3_PILOT/2+.60,27.5,28.1) for x,y in mount])
+ a=cut(a,*[m3_lead(x,y,27.5) for x,y in mount])
  a=cut(a,*vents(24,29))
  a=cut(a,through_window(24,30))
  a=soften(a,.80,lambda b: b[2]==b[5]==25.8 and abs(b[0])<=15.01 and abs(b[1]+14)<.01 and b[3]-b[0]>20,one=True)
@@ -321,7 +331,7 @@ def post():
 def bore(a):
  a=cut(a,cyl(bx,by,7.05,-2,4.45))
  a=cut(a,cone(bx,by,7.05,6.1,4.45,5.4))
- a=cut(a,cyl(bx,by,1.35,5.38,10.9))
+ a=cut(a,cyl(bx,by,M3_PILOT/2,5.38,10.9))
  return a
 def lid():
  a=rr(161.6,84.6,18.8,-lid_thick,0,0,24.5)
@@ -353,8 +363,8 @@ def revised():
   upright=add(upright,centerbox(52.95*side,61.85,6.94,4.1,3.7,37.96))
   upright=add(upright,centerbox(50.65*side,62.5,6.94,8.7,2.4,37.96))
   upright=add(upright,rr(24.,11.,1.6,-.1,12.25,side*41.8,51.5))
-  upright=cut(upright,cyl(side*59.1,51.5,1.35,51.55,60.1))
-  upright=cut(upright,cone(side*59.1,51.5,1.35,1.95,59.25,59.85))
+  upright=cut(upright,cyl(side*59.1,51.5,M3_PILOT/2,51.55,60.1))
+  upright=cut(upright,m3_lead(side*59.1,51.5,59.25))
   s=add(s,upright)
  return s
 
@@ -373,7 +383,7 @@ def base():
  s=cut(s,*[desk(cyl(x,y,1.8,26,34)) for x,y in mount])
  s=cut(s,*[desk(i) for i in vents(26,38,.8)])
  s=cut(s,desk(through_window(26,34,.45)))
- s=cut(s,*[desk(cyl(x,y,1.35,29.2,37)) for x,y in fan_holes])
+ s=cut(s,*[desk(cyl(x,y,M3_PILOT/2,29.2,37)) for x,y in fan_holes])
  log('roof vents + fan holes')
  # Breathing slots at the back, nested in the valleys.
  vents2=[]
