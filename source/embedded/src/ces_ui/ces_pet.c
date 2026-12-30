@@ -293,7 +293,7 @@ static void actor_draw(lv_event_t *e)
     if (pet.bill < PET_BILL_FRAMES) {
         /* Resting poses differ slightly in face position and head size. */
         static const struct { int8_t x, y; uint8_t shrink; } anchor[PET_SUITS] = {
-            {1, -21, 0}, {2, -15, 14}, {0, -17, 7}
+            {-2, -34, 17}, {-4, -30, 36}, {-1, -36, 36}
         };
         int dx = anchor[pet.shown_suit].x, dy = anchor[pet.shown_suit].y;
         stamp(l, ces_pet_bill_frame(pet.bill), x + dx * scale / 256, y - (125 - dy) * scale / 256,
