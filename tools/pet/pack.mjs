@@ -1,6 +1,7 @@
 // Run with Node and sharp from the workspace root. The 3 x 4 sheets
 // travel with the project. Only the packed assets go into the Pi build.
 import './bill.mjs';
+import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {writeFileSync, mkdirSync} from 'node:fs';
 const sharp = createRequire(import.meta.url)('sharp');
@@ -47,7 +48,7 @@ async function packFrame(image) {
 // has three poses. The speech overlay is rendered separately in bill.mjs.
 async function readSheet(sheet, frames) {
     const suit=sheet.replace(/^(moods|scenes)-/,'');
-    const {data,info}=await sharp(new URL(sheet+'.png',import.meta.url).pathname).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+    const {data,info}=await sharp(fileURLToPath(new URL(sheet+'.png',import.meta.url))).ensureAlpha().raw().toBuffer({resolveWithObject:true});
     const w=info.width,h=info.height;
     const rows=suit==='bashful'?1:4;
     // Locate the empty gutters around the individual poses. Some antennae
